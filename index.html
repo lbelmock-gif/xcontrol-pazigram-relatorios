@@ -3,537 +3,579 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>XControl Pazigram — Central de Relatórios e Controle Industrial</title>
+  <title>XControl Pazigram — Sistema Industrial & Relatórios</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .loader { border-top-color: #2563eb; animation: spin 0.8s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     @media print {
       .no-print { display: none !important; }
       body { background-color: #ffffff; }
-      .print-break { page-break-inside: avoid; }
     }
   </style>
 </head>
 <body>
-  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 no-print">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-base shadow">PZ</div>
-        <div>
-          <h1 class="text-sm sm:text-base font-bold tracking-tight">XControl Pazigram <span class="text-blue-400 font-semibold">| Relatórios & Controle</span></h1>
-          <p class="text-[11px] text-slate-400">Beneficiamento de Rochas Ornamentais • Cachoeiro de Itapemirim - ES</p>
-        </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <button onclick="exportarCSVAtivo()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">
-          Exportar CSV
-        </button>
-        <button onclick="window.print()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
-          Imprimir / PDF
-        </button>
-      </div>
+
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwVtuaRGBMNHSTZkRKK0X4Q0EKA7A5sYNvq6B6HesP0aj0ub1eImaDsW6mSCtq7HMnWJQ/exec";
+  </script>
+
+  <!-- Loading -->
+  <div id="loading" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center text-white">
+    <div class="bg-slate-900 border border-slate-700 px-6 py-4 rounded-xl flex items-center gap-3 shadow-xl">
+      <div class="loader rounded-full border-4 border-slate-600 h-6 w-6"></div>
+      <span id="loading-msg" class="text-xs font-medium">Sincronizando com a planilha...</span>
     </div>
-  </header>
+  </div>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-
-    <!-- KPIs -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print-break">
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Valor Imobilizado em Insumos</p>
-        <p id="kpi-estoque" class="text-2xl font-bold text-slate-900 mt-1">R$ 0,00</p>
-        <p class="text-xs text-slate-500 mt-1"><span id="kpi-itens">0</span> itens cadastrados em estoque</p>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Consumo em Saídas</p>
-        <p id="kpi-consumo" class="text-2xl font-bold text-blue-700 mt-1">R$ 0,00</p>
-        <p class="text-xs text-slate-500 mt-1">Área apontada: <strong id="kpi-area">0,00 m²</strong></p>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Custo Médio por m²</p>
-        <p id="kpi-custo-m2" class="text-2xl font-bold text-slate-900 mt-1">R$ 0,00</p>
-        <p class="text-xs text-slate-500 mt-1">Consumo ÷ Área total em saídas</p>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Alertas de Reposição</p>
-        <p id="kpi-alertas" class="text-2xl font-bold text-amber-600 mt-1">0</p>
-        <p class="text-xs text-slate-500 mt-1">Itens no limite ou abaixo do mínimo</p>
-      </div>
-    </section>
-
-    <!-- Gráficos -->
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 print-break">
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold text-slate-800">Valor Imobilizado por Categoria (R$)</h2>
-          <span class="text-[11px] text-slate-400">Almoxarifado</span>
-        </div>
-        <div class="h-60">
-          <canvas id="chartValorCategoria"></canvas>
+  <!-- Tela de Login -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center bg-slate-900 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-7 space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center">PZ</div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900">XControl Pazigram</h1>
+          <p class="text-xs text-slate-500">Acesso unificado • Produção, Estoque & Relatórios</p>
         </div>
       </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold text-slate-800">Consumo Financeiro por Etapa (R$)</h2>
-          <span class="text-[11px] text-slate-400">Movimentações de Saída</span>
-        </div>
-        <div class="h-60">
-          <canvas id="chartConsumoEtapa"></canvas>
-        </div>
-      </div>
-    </section>
 
-    <!-- Central de Relatórios -->
-    <section class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-      <div class="p-4 border-b border-slate-200 bg-slate-50/70 space-y-3 no-print">
-        <div class="flex flex-wrap gap-1.5 overflow-x-auto pb-1" id="relatorio-tabs">
-          <button data-rel="estoque" onclick="selecionarRelatorio('estoque')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">1. Posição de Estoque & Reposição</button>
-          <button data-rel="kardex" onclick="selecionarRelatorio('kardex')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">2. Kardex & Entradas/Saídas</button>
-          <button data-rel="custo_bloco" onclick="selecionarRelatorio('custo_bloco')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">3. Custo por Bloco / Material & m²</button>
-          <button data-rel="multifio" onclick="selecionarRelatorio('multifio')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">4. Produção & Paradas Multifio</button>
-          <button data-rel="resinagem" onclick="selecionarRelatorio('resinagem')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">5. Resinagem & Rastreio de Lotes</button>
-          <button data-rel="retoque" onclick="selecionarRelatorio('retoque')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">6. Controle de Retoque</button>
-          <button data-rel="polimento" onclick="selecionarRelatorio('polimento')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">7. Polimento, Velocidades & 20 Cabeças</button>
+      <form onsubmit="fazerLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Usuário</label>
+          <input type="text" id="login-user" required placeholder="Ex: lorran" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Senha</label>
+          <input type="password" id="login-pass" required placeholder="Digite sua senha" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+        <p id="login-erro" class="text-xs text-red-600 font-medium hidden"></p>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">
+          Entrar
+        </button>
+      </form>
+    </div>
+  </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex-1 min-w-[220px]">
-            <input type="text" id="filtro-texto" onkeyup="renderizarRelatorioAtivo()" placeholder="Filtrar por código, insumo, bloco, material, lote ou operador..." class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+  <!-- Aplicação Principal -->
+  <div id="app" class="hidden min-h-screen flex flex-col">
+    <header class="bg-slate-900 text-white sticky top-0 z-30 no-print border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 font-bold text-xs flex items-center justify-center">PZ</div>
+          <div class="text-xs">
+            <span class="font-bold">XControl Pazigram</span>
+            <span class="text-slate-400 ml-2" id="user-badge">-</span>
           </div>
-          <div>
-            <select id="filtro-secundario" onchange="renderizarRelatorioAtivo()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"></select>
-          </div>
-          <button onclick="limparBusca()" class="px-3 py-2 rounded-lg text-xs font-medium bg-slate-200/70 hover:bg-slate-200 text-slate-700">
-            Limpar Filtro
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="carregarDados()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700">
+            Atualizar
+          </button>
+          <button onclick="sair()" class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 text-xs font-medium border border-red-800/60">
+            Sair
           </button>
         </div>
       </div>
 
-      <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
-        <div>
-          <h3 id="relatorio-titulo" class="text-sm font-bold text-slate-900">Posição de Estoque & Reposição</h3>
-          <p id="relatorio-subtitulo" class="text-xs text-slate-500">Saldos atuais, custo médio, valor imobilizado e sinalização de compra.</p>
-        </div>
-        <span id="relatorio-contagem" class="text-xs font-semibold text-slate-500">0 registros</span>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead id="relatorio-thead" class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200"></thead>
-          <tbody id="relatorio-tbody" class="divide-y divide-slate-100"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Diagnóstico de Dados e Melhorias -->
-    <section class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs print-break">
-      <h2 class="text-sm font-bold text-slate-800 mb-3">Diagnóstico da Base & Melhorias Recomendadas</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div class="p-3.5 rounded-lg bg-amber-50/60 border border-amber-200">
-          <p class="font-bold text-amber-950 mb-1">Atenção aos Campos em Branco / Convertidos</p>
-          <p class="text-slate-700 leading-relaxed">Nas exportações atuais de Resinagem e Polimento, alguns campos como Operador, Material ou Medidas vieram vazios ou convertidos como data pela planilha; padronizar entrada de texto/número evita perda de rastreio.</p>
-        </div>
-        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-          <p class="font-bold text-slate-900 mb-1">Bloqueio de Concorrência (LockService)</p>
-          <p class="text-slate-600 leading-relaxed">Usar trava de fila no Apps Script quando dois operadores lançarem saídas do mesmo insumo simultaneamente.</p>
-        </div>
-        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-          <p class="font-bold text-slate-900 mb-1">Padronização de Decimais</p>
-          <p class="text-slate-600 leading-relaxed">Normalizar ponto e vírgula em quantidades, áreas e valores antes de gravar no banco de dados.</p>
+      <!-- Navegação Principal -->
+      <div class="bg-white text-slate-700 border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-2 overflow-x-auto py-2 text-xs">
+          <button data-nav="relatorios" onclick="mudarSecao('relatorios')" class="nav-btn px-3 py-1.5 rounded-lg font-semibold bg-blue-600 text-white whitespace-nowrap">Relatórios & KPIs</button>
+          <button data-nav="multifio" onclick="mudarSecao('multifio')" class="nav-btn px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 whitespace-nowrap">Multifio</button>
+          <button data-nav="resinagem" onclick="mudarSecao('resinagem')" class="nav-btn px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 whitespace-nowrap">Resinagem</button>
+          <button data-nav="retoque" onclick="mudarSecao('retoque')" class="nav-btn px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 whitespace-nowrap">Retoque</button>
+          <button data-nav="polimento" onclick="mudarSecao('polimento')" class="nav-btn px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 whitespace-nowrap">Polimento</button>
+          <button data-nav="almoxarifado" onclick="mudarSecao('almoxarifado')" class="nav-btn px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 whitespace-nowrap">Entrada NF / Saída</button>
+          <button data-nav="estoque" onclick="mudarSecao('estoque')" class="nav-btn px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 whitespace-nowrap">Estoque</button>
         </div>
       </div>
-    </section>
+    </header>
 
-  </main>
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
 
-  <div id="modalCabecas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-        <h3 id="modal-cab-titulo" class="text-sm font-bold text-slate-900">Configuração das 20 Cabeças</h3>
-        <button onclick="fecharModalCabecas()" class="text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
-      </div>
-      <div id="modal-cab-conteudo" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-80 overflow-y-auto text-xs"></div>
-      <div class="flex justify-end mt-4 pt-3 border-t border-slate-100">
-        <button onclick="fecharModalCabecas()" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Fechar</button>
-      </div>
-    </div>
+      <!-- SEÇÃO 1: RELATÓRIOS & KPIs -->
+      <section id="sec-relatorios" class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-[11px] font-semibold uppercase text-slate-500">Valor em Estoque</p>
+            <p id="kpi-estoque" class="text-xl font-bold text-slate-900 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-[11px] font-semibold uppercase text-slate-500">Consumo em Saídas</p>
+            <p id="kpi-consumo" class="text-xl font-bold text-blue-700 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-[11px] font-semibold uppercase text-slate-500">Custo Médio / m²</p>
+            <p id="kpi-custo-m2" class="text-xl font-bold text-slate-900 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-[11px] font-semibold uppercase text-slate-500">Alertas de Reposição</p>
+            <p id="kpi-alertas" class="text-xl font-bold text-amber-600 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <h3 class="text-xs font-bold text-slate-700 uppercase mb-2">Valor por Categoria (R$)</h3>
+            <div class="h-56"><canvas id="chartCat"></canvas></div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <h3 class="text-xs font-bold text-slate-700 uppercase mb-2">Consumo por Etapa (R$)</h3>
+            <div class="h-56"><canvas id="chartEtapa"></canvas></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 no-print">
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="setRelTipo('kardex')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">Kardex</button>
+              <button onclick="setRelTipo('multifio')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Multifio</button>
+              <button onclick="setRelTipo('resinagem')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Resinagem</button>
+              <button onclick="setRelTipo('retoque')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Retoque</button>
+              <button onclick="setRelTipo('polimento')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Polimento</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="text" id="rel-busca" onkeyup="renderRelatorio()" placeholder="Buscar..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white" />
+              <button onclick="exportarCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">CSV</button>
+              <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold">Imprimir</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead id="rel-thead" class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200"></thead>
+              <tbody id="rel-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 2: MULTIFIO -->
+      <section id="sec-multifio" class="hidden bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="text-sm font-bold text-slate-900 mb-4">Apontamento — Serrada Multifio</h2>
+        <form onsubmit="salvarMultifio(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <input type="text" id="mf-tear" required placeholder="Tear Nº (Ex: 1)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="mf-serrada" placeholder="Serrada Nº (Ex: 105)" class="rounded-lg border border-slate-300 p-2.5" />
+          <select id="mf-turno" class="rounded-lg border border-slate-300 p-2.5 bg-white">
+            <option value="DIA">DIA</option>
+            <option value="NOITE">NOITE</option>
+          </select>
+          <input type="text" id="mf-bloco" required placeholder="Nº Bloco (Ex: 7262)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="mf-material" required placeholder="Material (Ex: Venata)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" min="0" id="mf-ch02" placeholder="Chapas 2,0 cm" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" min="0" id="mf-ch03" placeholder="Chapas 3,0 cm" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="mf-parada" placeholder="Parada (Ex: 03 - Lubrificar)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="mf-obs" placeholder="Observações" class="sm:col-span-3 rounded-lg border border-slate-300 p-2.5" />
+          <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold p-2.5">Salvar Multifio</button>
+        </form>
+      </section>
+
+      <!-- SEÇÃO 3: RESINAGEM -->
+      <section id="sec-resinagem" class="hidden bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="text-sm font-bold text-slate-900 mb-4">Apontamento — Resinagem</h2>
+        <form onsubmit="salvarResinagem(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <select id="res-turno" class="rounded-lg border border-slate-300 p-2.5 bg-white">
+            <option value="DIA">DIA</option>
+            <option value="NOITE">NOITE</option>
+          </select>
+          <input type="text" id="res-bloco" required placeholder="Nº Bloco" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="res-material" required placeholder="Material" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="res-processo" value="101 - MANTA" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" min="1" id="res-qt" required placeholder="Qt. Chapas" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" step="0.01" id="res-comp" required placeholder="Comp (m)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" step="0.01" id="res-alt" required placeholder="Alt (m)" class="rounded-lg border border-slate-300 p-2.5" />
+          <select id="res-insumo" class="rounded-lg border border-slate-300 p-2.5 bg-white insumo-select"></select>
+          <input type="number" step="1" min="0" id="res-peso" placeholder="Resina (g)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="res-lote" placeholder="Lote Resina" class="rounded-lg border border-slate-300 p-2.5" />
+          <button type="submit" class="sm:col-span-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold p-2.5">Salvar Resinagem</button>
+        </form>
+      </section>
+
+      <!-- SEÇÃO 4: RETOQUE -->
+      <section id="sec-retoque" class="hidden bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="text-sm font-bold text-slate-900 mb-4">Apontamento — Retoque</h2>
+        <form onsubmit="salvarRetoque(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <select id="rt-turno" class="rounded-lg border border-slate-300 p-2.5 bg-white">
+            <option value="DIA">DIA</option>
+            <option value="NOITE">NOITE</option>
+          </select>
+          <input type="text" id="rt-bloco" required placeholder="Nº Bloco" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="rt-material" required placeholder="Material" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" min="1" id="rt-qt" required placeholder="Qtd. Chapas" class="rounded-lg border border-slate-300 p-2.5" />
+          <select id="rt-status" class="rounded-lg border border-slate-300 p-2.5 bg-white">
+            <option value="Chapas terminadas">Chapas terminadas</option>
+            <option value="Chapas começadas">Chapas começadas</option>
+          </select>
+          <select id="rt-insumo" class="rounded-lg border border-slate-300 p-2.5 bg-white insumo-select"></select>
+          <input type="text" id="rt-lote" placeholder="Lote" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" step="0.01" min="0" id="rt-qtd" placeholder="Quantidade" class="rounded-lg border border-slate-300 p-2.5" />
+          <button type="submit" class="sm:col-span-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold p-2.5">Salvar Retoque</button>
+        </form>
+      </section>
+
+      <!-- SEÇÃO 5: POLIMENTO -->
+      <section id="sec-polimento" class="hidden bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="text-sm font-bold text-slate-900 mb-4">Apontamento — Polimento</h2>
+        <form onsubmit="salvarPolimento(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <select id="pol-turno" class="rounded-lg border border-slate-300 p-2.5 bg-white">
+            <option value="DIA">DIA</option>
+            <option value="NOITE">NOITE</option>
+          </select>
+          <input type="text" id="pol-bloco" required placeholder="Nº Bloco" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="pol-material" required placeholder="Material" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="pol-processo" value="2 - POLIMENTO RESINADO" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" min="1" id="pol-qt" required placeholder="Qt. Chapas" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" step="0.01" id="pol-comp" required placeholder="Comp (m)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" step="0.01" id="pol-alt" required placeholder="Alt (m)" class="rounded-lg border border-slate-300 p-2.5" />
+          <select id="pol-repasse" class="rounded-lg border border-slate-300 p-2.5 bg-white">
+            <option value="Não">Repasse: Não</option>
+            <option value="Sim">Repasse: Sim</option>
+          </select>
+          <button type="submit" class="sm:col-span-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold p-2.5">Salvar Polimento</button>
+        </form>
+      </section>
+
+      <!-- SEÇÃO 6: ENTRADA NF / SAÍDA -->
+      <section id="sec-almoxarifado" class="hidden bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="text-sm font-bold text-slate-900 mb-4">Entrada de NF / Saída Avulsa</h2>
+        <form onsubmit="salvarMov(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <select id="mov-tipo" class="rounded-lg border border-slate-300 p-2.5 bg-white">
+            <option value="Entrada">Entrada (NF)</option>
+            <option value="Saída">Saída (Consumo)</option>
+          </select>
+          <select id="mov-insumo" required class="rounded-lg border border-slate-300 p-2.5 bg-white insumo-select"></select>
+          <input type="number" step="0.01" min="0.01" id="mov-qtd" required placeholder="Quantidade" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="number" step="0.01" min="0" id="mov-custo" placeholder="Custo Unit. (R$)" class="rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="mov-ref" required placeholder="NF / Bloco / Material" class="sm:col-span-2 rounded-lg border border-slate-300 p-2.5" />
+          <input type="text" id="mov-etapa" value="Almoxarifado" class="rounded-lg border border-slate-300 p-2.5" />
+          <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold p-2.5">Registrar</button>
+        </form>
+      </section>
+
+      <!-- SEÇÃO 7: ESTOQUE -->
+      <section id="sec-estoque" class="hidden bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 font-bold text-xs uppercase text-slate-700">Saldos Atuais de Insumos</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-2.5">Código</th>
+                <th class="px-4 py-2.5">Insumo</th>
+                <th class="px-4 py-2.5">Categoria</th>
+                <th class="px-4 py-2.5 text-right">Saldo</th>
+                <th class="px-4 py-2.5 text-right">Mínimo</th>
+                <th class="px-4 py-2.5 text-right">Custo Médio</th>
+              </tr>
+            </thead>
+            <tbody id="estoque-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
   </div>
 
   <script>
-    const DADOS = {
-      insumos: [
-        { id: "INS-001", nome: "Resina Epóxi Bi-componente", categoria: "Resinas e Catalisadores", unidade: "kg", estoqueAtual: 134.5, estoqueMinimo: 50, custoMedio: 85.5 },
-        { id: "INS-002", nome: "Tela de Fibra de Vidro", categoria: "Telas e Fibras", unidade: "m²", estoqueAtual: 400.0, estoqueMinimo: 100, custoMedio: 12.0 },
-        { id: "INS-003", nome: "Abrasivo Diamantado Fickert Grão 60", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 24.0, estoqueMinimo: 8, custoMedio: 145.0 },
-        { id: "INS-004", nome: "Abrasivo Diamantado Fickert Grão 400", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 32.0, estoqueMinimo: 12, custoMedio: 115.0 },
-        { id: "INS-005", nome: "Fio Diamantado 7.3mm", categoria: "Serraria e Fio Diamantado", unidade: "m", estoqueAtual: 85.0, estoqueMinimo: 30, custoMedio: 230.0 },
-        { id: "INS-006", nome: "Impermeabilizante Hidro-Óleo Fugante", categoria: "Químicos e Impermeabilizantes", unidade: "L", estoqueAtual: 45.0, estoqueMinimo: 15, custoMedio: 160.0 },
-        { id: "INS-007", nome: "Catalisador / Endurecedor para Resina Epóxi", categoria: "Resinas e Catalisadores", unidade: "kg", estoqueAtual: 85.0, estoqueMinimo: 30, custoMedio: 58.0 },
-        { id: "INS-008", nome: "Abrasivo Magnesiano Grão 120 (Fickert)", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 180.0, estoqueMinimo: 60, custoMedio: 14.5 },
-        { id: "INS-009", nome: "Abrasivo Diamantado Resinoide Grão 1500", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 95.0, estoqueMinimo: 30, custoMedio: 49.0 },
-        { id: "INS-010", nome: "Prato / Escova de Polimento Leather (Anticato)", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 24.0, estoqueMinimo: 8, custoMedio: 185.0 },
-        { id: "INS-011", nome: "Disco de Corte Diamantado 350mm", categoria: "Corte e Acabamento", unidade: "un", estoqueAtual: 12.0, estoqueMinimo: 4, custoMedio: 210.0 },
-        { id: "INS-012", nome: "Cantoneira e Fita de Arquear Cavalete (Kit)", categoria: "Embalagem e Expedição", unidade: "un", estoqueAtual: 150.0, estoqueMinimo: 50, custoMedio: 18.9 }
-      ],
-      movimentacoes: [
-        { data: "2025-05-10", tipo: "Entrada", insumoId: "INS-001", insumoNome: "Resina Epóxi Bi-componente", quantidade: 50, valorTotal: 4275.0, materialBloco: "NF 1042 - Distribuidora Polipedras", etapa: "Almoxarifado", areaM2: 0, responsavel: "Carlos Silva" },
-        { data: "2025-05-12", tipo: "Saída", insumoId: "INS-001", insumoNome: "Resina Epóxi Bi-componente", quantidade: 15, valorTotal: 1282.5, materialBloco: "Bloco QTZ-8840 Taj Mahal", etapa: "Resinagem", areaM2: 45.5, responsavel: "Marcos Souza" },
-        { data: "2026-12-07 08:58", tipo: "Saída", insumoId: "INS-001", insumoNome: "Resina Epóxi Bi-componente", quantidade: 15.5, valorTotal: 1325.25, materialBloco: "Infinity White", etapa: "Serraria / Fio Diamantado", areaM2: 14.5, responsavel: "Lorrann" }
-      ],
-      multifio: [
-        { data: "2026-11-25", tear: "1", serrada: "105", turno: "DIA", operador: "Yuri", encarregado: "Yuri", bloco: "7262", material: "Venata", ch02: 60, ch03: 0, jogoFio: "12", marcaFio: "Diamant", diamIni: "Não informado", diamFim: "Não informado", paradas: [{ codigo: "03", descricao: "Lubrificar", minutos: 15 }], obs: "Serrada executada conforme padrão" }
-      ],
-      resinagem: [
-        { data: "2026-12-11", turno: "DIA", encarregado: "Yuri", operador: "Não informado", processo: "101 - MANTA", bloco: "7207", material: "Não informado", esp: "3", qtChapas: 16, areaM2: 107.39, resinaPesoG: 1200, resinaLote: "138", catPesoG: 360, catLote: "196", telaTipo: "30.H", telaPesoG: 350, telaLote: "109" }
-      ],
-      retoque: [
-        { data: "2026-11-25", turno: "DIA", linha: "Linha de Resina", horaIni: "07:30", horaFim: "16:30", operador: "Yuri", bloco: "7262", material: "Venata", qtChapas: 28, status: "Chapas terminadas", insumo: "Resina Epóxi Bi-componente", lote: "138", qtd: "Não informado", un: "kg" }
-      ],
-      polimento: [
-        { data: "2026-12-11", turno: "DIA", encarregado: "Yuri", operador: "Não informado", horaIni: "07:00", horaFim: "17:00", paradas: "00:00", bloco: "3006455", material: "Crystal Vision", chapas: "1 a 29 (29)", areaM2: 197.21, processo: "2 - POLIMENTO RESINADO", esteira: "150", trave: "325", repasse: "Não", motivo: "-", cabecas: [] }
-      ]
-    };
+    let sessao = null;
+    let dados = { insumos: [], movimentacoes: [], multifios: [], resinagens: [], retoques: [], polimentos: [] };
+    let relTipo = "kardex";
+    let chartCat = null, chartEtapa = null;
 
-    let relatorioAtivo = "estoque";
-    let ultimaExportacao = { headers: [], rows: [] };
+    function setLoading(show, msg = "Sincronizando...") {
+      document.getElementById("loading-msg").innerText = msg;
+      document.getElementById("loading").style.display = show ? "flex" : "none";
+    }
+
+    async function chamarAPI(action, payload = {}) {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("COLE_AQUI")) {
+        throw new Error("Configure a URL /exec do Apps Script na variável APPS_SCRIPT_URL.");
+      }
+      const isAdmin = Boolean(sessao && String(sessao.perfil).toLowerCase() === "admin");
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action, isAdmin, payload })
+      });
+      if (!res.ok) {
+        throw new Error("Falha HTTP (" + res.status + ") ao conectar com o Apps Script.");
+      }
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || "Erro na comunicação com o Apps Script.");
+      return json.data;
+    }
+
+    async function fazerLogin(e) {
+      e.preventDefault();
+      const erro = document.getElementById("login-erro");
+      erro.classList.add("hidden");
+      setLoading(true, "Autenticando...");
+      try {
+        const res = await chamarAPI("login", {
+          usuario: document.getElementById("login-user").value.trim(),
+          senha: document.getElementById("login-pass").value.trim()
+        });
+        if (!res.autorizado) {
+          erro.innerText = res.mensagem || "Acesso negado.";
+          erro.classList.remove("hidden");
+          setLoading(false);
+          return;
+        }
+        sessao = res;
+        sessionStorage.setItem("pz_sessao", JSON.stringify(sessao));
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("app").classList.remove("hidden");
+        document.getElementById("user-badge").innerText = `${sessao.nomeExibicao} (${sessao.perfil})`;
+        await carregarDados();
+      } catch (err) {
+        erro.innerText = err.message;
+        erro.classList.remove("hidden");
+        setLoading(false);
+      }
+    }
+
+    function sair() {
+      sessionStorage.removeItem("pz_sessao");
+      sessao = null;
+      document.getElementById("app").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+    }
+
+    async function carregarDados() {
+      setLoading(true, "Carregando dados da planilha...");
+      try {
+        dados = await chamarAPI("getDados");
+        popularInsumos();
+        renderKPIsEGraficos();
+        renderEstoque();
+        renderRelatorio();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function popularInsumos() {
+      const opts = `<option value="">-- Insumo (opcional) --</option>` + (dados.insumos || []).map(i =>
+        `<option value="${i.id}" data-nome="${i.nome}" data-un="${i.unidade}">${i.id} - ${i.nome} (${i.estoqueAtual} ${i.unidade})</option>`
+      ).join("");
+      document.querySelectorAll(".insumo-select").forEach(sel => { sel.innerHTML = opts; });
+    }
+
+    function mudarSecao(sec) {
+      ["relatorios", "multifio", "resinagem", "retoque", "polimento", "almoxarifado", "estoque"].forEach(id => {
+        document.getElementById("sec-" + id).classList.toggle("hidden", id !== sec);
+      });
+      document.querySelectorAll(".nav-btn").forEach(b => {
+        const ativo = b.getAttribute("data-nav") === sec;
+        b.className = ativo
+          ? "nav-btn px-3 py-1.5 rounded-lg font-semibold bg-blue-600 text-white whitespace-nowrap"
+          : "nav-btn px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 whitespace-nowrap";
+      });
+    }
 
     function fmtBRL(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
-    function fmtNum(v, dec = 2) {
-      return Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    }
+    function renderKPIsEGraficos() {
+      const valEst = (dados.insumos || []).reduce((a, i) => a + (Number(i.estoqueAtual) || 0) * (Number(i.custoMedio) || 0), 0);
+      const alertas = (dados.insumos || []).filter(i => (Number(i.estoqueAtual) || 0) <= (Number(i.estoqueMinimo) || 0)).length;
+      const saidas = (dados.movimentacoes || []).filter(m => m.tipo === "Saída");
+      const consumo = saidas.reduce((a, m) => a + (Number(m.valorTotal) || 0), 0);
+      const area = saidas.reduce((a, m) => a + (Number(m.areaM2) || 0), 0);
 
-    function atualizarKPIsEGraficos() {
-      const totalEstoque = DADOS.insumos.reduce((acc, i) => acc + i.estoqueAtual * i.custoMedio, 0);
-      const alertas = DADOS.insumos.filter(i => i.estoqueAtual <= i.estoqueMinimo).length;
-      const saidas = DADOS.movimentacoes.filter(m => m.tipo === "Saída");
-      const consumoTotal = saidas.reduce((acc, m) => acc + m.valorTotal, 0);
-      const areaTotal = saidas.reduce((acc, m) => acc + m.areaM2, 0);
-      const custoM2 = areaTotal > 0 ? consumoTotal / areaTotal : 0;
-
-      document.getElementById("kpi-estoque").innerText = fmtBRL(totalEstoque);
-      document.getElementById("kpi-itens").innerText = DADOS.insumos.length;
-      document.getElementById("kpi-consumo").innerText = fmtBRL(consumoTotal);
-      document.getElementById("kpi-area").innerText = fmtNum(areaTotal, 2) + " m²";
-      document.getElementById("kpi-custo-m2").innerText = fmtBRL(custoM2);
+      document.getElementById("kpi-estoque").innerText = fmtBRL(valEst);
+      document.getElementById("kpi-consumo").innerText = fmtBRL(consumo);
+      document.getElementById("kpi-custo-m2").innerText = fmtBRL(area > 0 ? consumo / area : 0);
       document.getElementById("kpi-alertas").innerText = alertas;
 
       const porCat = {};
-      DADOS.insumos.forEach(i => {
-        porCat[i.categoria] = (porCat[i.categoria] || 0) + (i.estoqueAtual * i.custoMedio);
-      });
-      new Chart(document.getElementById("chartValorCategoria"), {
+      (dados.insumos || []).forEach(i => { porCat[i.categoria] = (porCat[i.categoria] || 0) + (i.estoqueAtual * i.custoMedio); });
+      if (chartCat) chartCat.destroy();
+      chartCat = new Chart(document.getElementById("chartCat"), {
         type: "bar",
-        data: {
-          labels: Object.keys(porCat),
-          datasets: [{ label: "Valor (R$)", data: Object.values(porCat), backgroundColor: "#1e3a8a", borderRadius: 6 }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        data: { labels: Object.keys(porCat), datasets: [{ label: "R$", data: Object.values(porCat), backgroundColor: "#1e3a8a" }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
       });
 
       const porEtapa = {};
-      saidas.forEach(m => {
-        porEtapa[m.etapa] = (porEtapa[m.etapa] || 0) + m.valorTotal;
-      });
-      new Chart(document.getElementById("chartConsumoEtapa"), {
+      saidas.forEach(m => { porEtapa[m.etapa] = (porEtapa[m.etapa] || 0) + (Number(m.valorTotal) || 0); });
+      if (chartEtapa) chartEtapa.destroy();
+      chartEtapa = new Chart(document.getElementById("chartEtapa"), {
         type: "doughnut",
-        data: {
-          labels: Object.keys(porEtapa),
-          datasets: [{ data: Object.values(porEtapa), backgroundColor: ["#2563eb", "#0d9488", "#d97706", "#4f46e5"] }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right" } } }
+        data: { labels: Object.keys(porEtapa), datasets: [{ data: Object.values(porEtapa), backgroundColor: ["#2563eb", "#0d9488", "#d97706", "#4f46e5"] }] },
+        options: { responsive: true, maintainAspectRatio: false }
       });
     }
 
-    function configurarFiltroSecundario() {
-      const sel = document.getElementById("filtro-secundario");
-      if (relatorioAtivo === "estoque") {
-        const cats = [...new Set(DADOS.insumos.map(i => i.categoria))];
-        sel.innerHTML = `<option value="todas">Todas as Categorias</option><option value="REPOR">Somente Alerta (Repor)</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join("");
-      } else if (relatorioAtivo === "kardex") {
-        sel.innerHTML = `<option value="todos">Todos os Tipos</option><option value="Entrada">Entradas (NF)</option><option value="Saída">Saídas (Consumo)</option>`;
-      } else if (relatorioAtivo === "polimento") {
-        sel.innerHTML = `<option value="todos">Todos os Repasses</option><option value="Sim">Somente Repasse = Sim</option><option value="Não">Sem Repasse</option>`;
+    function renderEstoque() {
+      document.getElementById("estoque-tbody").innerHTML = (dados.insumos || []).map(i => `
+        <tr>
+          <td class="px-4 py-2 font-mono">${i.id}</td>
+          <td class="px-4 py-2 font-medium">${i.nome}</td>
+          <td class="px-4 py-2 text-slate-500">${i.categoria}</td>
+          <td class="px-4 py-2 text-right font-semibold">${i.estoqueAtual} ${i.unidade}</td>
+          <td class="px-4 py-2 text-right text-slate-500">${i.estoqueMinimo} ${i.unidade}</td>
+          <td class="px-4 py-2 text-right">${fmtBRL(i.custoMedio)}</td>
+        </tr>`).join("");
+    }
+
+    function setRelTipo(t) { relTipo = t; renderRelatorio(); }
+
+    function renderRelatorio() {
+      const q = document.getElementById("rel-busca").value.toLowerCase().trim();
+      const thead = document.getElementById("rel-thead");
+      const tbody = document.getElementById("rel-tbody");
+
+      if (relTipo === "kardex") {
+        thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Tipo</th><th class="px-4 py-2">Insumo</th><th class="px-4 py-2">Qtd</th><th class="px-4 py-2">Valor</th><th class="px-4 py-2">Bloco/NF</th><th class="px-4 py-2">Etapa</th></tr>`;
+        const rows = (dados.movimentacoes || []).filter(m => !q || JSON.stringify(m).toLowerCase().includes(q));
+        tbody.innerHTML = rows.map(m => `<tr><td class="px-4 py-2">${m.data}</td><td class="px-4 py-2">${m.tipo}</td><td class="px-4 py-2">${m.insumoNome}</td><td class="px-4 py-2">${m.quantidade}</td><td class="px-4 py-2">${fmtBRL(m.valorTotal)}</td><td class="px-4 py-2">${m.materialBloco}</td><td class="px-4 py-2">${m.etapa}</td></tr>`).join("");
+      } else if (relTipo === "multifio") {
+        thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Tear</th><th class="px-4 py-2">Bloco</th><th class="px-4 py-2">Material</th><th class="px-4 py-2">2cm / 3cm</th><th class="px-4 py-2">Operador</th></tr>`;
+        const rows = (dados.multifios || []).filter(m => !q || JSON.stringify(m).toLowerCase().includes(q));
+        tbody.innerHTML = rows.map(m => `<tr><td class="px-4 py-2">${m.data}</td><td class="px-4 py-2">${m.tearN}</td><td class="px-4 py-2">${m.nBloco}</td><td class="px-4 py-2">${m.material}</td><td class="px-4 py-2">${m.qtChapas02} / ${m.qtChapas03}</td><td class="px-4 py-2">${m.operador}</td></tr>`).join("");
+      } else if (relTipo === "resinagem") {
+        thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Processo</th><th class="px-4 py-2">Bloco</th><th class="px-4 py-2">Chapas</th><th class="px-4 py-2">Área m²</th><th class="px-4 py-2">Resina (g)</th></tr>`;
+        const rows = (dados.resinagens || []).filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+        tbody.innerHTML = rows.map(r => `<tr><td class="px-4 py-2">${r.data}</td><td class="px-4 py-2">${r.processo}</td><td class="px-4 py-2">${r.bloco}</td><td class="px-4 py-2">${r.qtChapas}</td><td class="px-4 py-2">${r.areaM2}</td><td class="px-4 py-2">${r.resinaPesoG}</td></tr>`).join("");
+      } else if (relTipo === "retoque") {
+        thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Bloco</th><th class="px-4 py-2">Material</th><th class="px-4 py-2">Chapas</th><th class="px-4 py-2">Status</th><th class="px-4 py-2">Insumo</th></tr>`;
+        const rows = (dados.retoques || []).filter(rt => !q || JSON.stringify(rt).toLowerCase().includes(q));
+        tbody.innerHTML = rows.map(rt => `<tr><td class="px-4 py-2">${rt.data}</td><td class="px-4 py-2">${rt.nBloco}</td><td class="px-4 py-2">${rt.material}</td><td class="px-4 py-2">${rt.qtChapas}</td><td class="px-4 py-2">${rt.statusChapas}</td><td class="px-4 py-2">${rt.insumoNome}</td></tr>`).join("");
       } else {
-        sel.innerHTML = `<option value="todos">Todos os Turnos</option><option value="DIA">Turno DIA</option><option value="NOITE">Turno NOITE</option>`;
+        thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Bloco</th><th class="px-4 py-2">Material</th><th class="px-4 py-2">Processo</th><th class="px-4 py-2">Área m²</th><th class="px-4 py-2">Repasse</th></tr>`;
+        const rows = (dados.polimentos || []).filter(p => !q || JSON.stringify(p).toLowerCase().includes(q));
+        tbody.innerHTML = rows.map(p => `<tr><td class="px-4 py-2">${p.data}</td><td class="px-4 py-2">${p.bloco}</td><td class="px-4 py-2">${p.material}</td><td class="px-4 py-2">${p.processo}</td><td class="px-4 py-2">${p.areaM2}</td><td class="px-4 py-2">${p.repasse}</td></tr>`).join("");
       }
     }
 
-    function selecionarRelatorio(rel) {
-      relatorioAtivo = rel;
-      document.querySelectorAll(".rel-btn").forEach(btn => {
-        if (btn.getAttribute("data-rel") === rel) {
-          btn.className = "rel-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white";
-        } else {
-          btn.className = "rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100";
-        }
-      });
-      configurarFiltroSecundario();
-      renderizarRelatorioAtivo();
-    }
-
-    function limparBusca() {
-      document.getElementById("filtro-texto").value = "";
-      document.getElementById("filtro-secundario").selectedIndex = 0;
-      renderizarRelatorioAtivo();
-    }
-
-    function renderizarRelatorioAtivo() {
-      const q = document.getElementById("filtro-texto").value.toLowerCase().trim();
-      const sec = document.getElementById("filtro-secundario").value;
-      const thead = document.getElementById("relatorio-thead");
-      const tbody = document.getElementById("relatorio-tbody");
-      const titulo = document.getElementById("relatorio-titulo");
-      const sub = document.getElementById("relatorio-subtitulo");
-      const cont = document.getElementById("relatorio-contagem");
-
-      let headers = [], rows = [];
-
-      if (relatorioAtivo === "estoque") {
-        titulo.innerText = "Posição de Estoque & Reposição";
-        sub.innerText = "Saldos atuais, custo médio ponderado, valor imobilizado e alerta de compra.";
-        headers = ["Código", "Insumo", "Categoria", "Saldo Atual", "Mínimo", "Cobertura", "Custo Médio", "Valor Total", "Status"];
-
-        const lista = DADOS.insumos.filter(i => {
-          const critico = i.estoqueAtual <= i.estoqueMinimo;
-          if (sec === "REPOR" && !critico) return false;
-          if (sec !== "todas" && sec !== "REPOR" && i.categoria !== sec) return false;
-          if (q && !`${i.id} ${i.nome} ${i.categoria}`.toLowerCase().includes(q)) return false;
-          return true;
-        });
-
-        tbody.innerHTML = lista.map(i => {
-          const val = i.estoqueAtual * i.custoMedio;
-          const cob = i.estoqueMinimo > 0 ? Math.round((i.estoqueAtual / i.estoqueMinimo) * 100) : 100;
-          const critico = i.estoqueAtual <= i.estoqueMinimo;
-          rows.push([i.id, i.nome, i.categoria, i.estoqueAtual, i.estoqueMinimo, cob + "%", i.custoMedio.toFixed(2), val.toFixed(2), critico ? "REPOR" : "OK"]);
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-mono text-slate-500">${i.id}</td>
-            <td class="px-4 py-2.5 font-semibold text-slate-800">${i.nome}</td>
-            <td class="px-4 py-2.5 text-slate-600">${i.categoria}</td>
-            <td class="px-4 py-2.5 text-right font-semibold">${fmtNum(i.estoqueAtual, 1)} ${i.unidade}</td>
-            <td class="px-4 py-2.5 text-right text-slate-500">${fmtNum(i.estoqueMinimo, 1)} ${i.unidade}</td>
-            <td class="px-4 py-2.5 text-right">${cob}%</td>
-            <td class="px-4 py-2.5 text-right">${fmtBRL(i.custoMedio)}</td>
-            <td class="px-4 py-2.5 text-right font-semibold">${fmtBRL(val)}</td>
-            <td class="px-4 py-2.5 text-center">${critico ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">Repor</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">OK</span>'}</td>
-          </tr>`;
-        }).join("");
-        cont.innerText = `${lista.length} insumos`;
-      } else if (relatorioAtivo === "kardex") {
-        titulo.innerText = "Kardex & Movimentações (Entradas / Saídas)";
-        sub.innerText = "Rastreabilidade financeira e física de entradas de NF e saídas para produção.";
-        headers = ["Data", "Tipo", "Insumo", "Quantidade", "Valor Total", "Bloco / NF", "Etapa", "Área (m²)", "Responsável"];
-
-        const lista = DADOS.movimentacoes.filter(m => {
-          if (sec !== "todos" && m.tipo !== sec) return false;
-          if (q && !`${m.insumoNome} ${m.materialBloco} ${m.etapa} ${m.responsavel}`.toLowerCase().includes(q)) return false;
-          return true;
-        });
-
-        tbody.innerHTML = lista.map(m => {
-          rows.push([m.data, m.tipo, m.insumoNome, m.quantidade, m.valorTotal.toFixed(2), m.materialBloco, m.etapa, m.areaM2, m.responsavel]);
-          const badge = m.tipo === "Entrada"
-            ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">Entrada</span>'
-            : '<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 font-semibold">Saída</span>';
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 whitespace-nowrap text-slate-500">${m.data}</td>
-            <td class="px-4 py-2.5">${badge}</td>
-            <td class="px-4 py-2.5 font-medium text-slate-800">${m.insumoNome}</td>
-            <td class="px-4 py-2.5 text-right font-semibold">${fmtNum(m.quantidade, 2)}</td>
-            <td class="px-4 py-2.5 text-right font-semibold">${fmtBRL(m.valorTotal)}</td>
-            <td class="px-4 py-2.5 text-slate-600">${m.materialBloco}</td>
-            <td class="px-4 py-2.5 text-slate-600">${m.etapa}</td>
-            <td class="px-4 py-2.5 text-right">${m.areaM2 > 0 ? fmtNum(m.areaM2, 2) + " m²" : "-"}</td>
-            <td class="px-4 py-2.5 text-slate-600">${m.responsavel}</td>
-          </tr>`;
-        }).join("");
-        cont.innerText = `${lista.length} movimentações`;
-      } else if (relatorioAtivo === "custo_bloco") {
-        titulo.innerText = "Custo por Bloco / Material & m²";
-        sub.innerText = "Apuração de custo de insumos consumidos por bloco/material e metragem quadrada.";
-        headers = ["Bloco / Material", "Etapa", "Área (m²)", "Custo Total (R$)", "Custo / m² (R$)"];
-
-        const mapa = {};
-        DADOS.movimentacoes.filter(m => m.tipo === "Saída").forEach(m => {
-          const key = `${m.materialBloco}__${m.etapa}`;
-          if (!mapa[key]) mapa[key] = { bloco: m.materialBloco, etapa: m.etapa, area: 0, custo: 0 };
-          mapa[key].area += m.areaM2;
-          mapa[key].custo += m.valorTotal;
-        });
-
-        const lista = Object.values(mapa).filter(x => !q || `${x.bloco} ${x.etapa}`.toLowerCase().includes(q));
-        tbody.innerHTML = lista.map(x => {
-          const cm2 = x.area > 0 ? x.custo / x.area : 0;
-          rows.push([x.bloco, x.etapa, x.area.toFixed(2), x.custo.toFixed(2), cm2.toFixed(2)]);
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-semibold text-slate-800">${x.bloco}</td>
-            <td class="px-4 py-2.5 text-slate-600">${x.etapa}</td>
-            <td class="px-4 py-2.5 text-right">${x.area > 0 ? fmtNum(x.area, 2) + " m²" : "-"}</td>
-            <td class="px-4 py-2.5 text-right font-semibold">${fmtBRL(x.custo)}</td>
-            <td class="px-4 py-2.5 text-right font-bold text-blue-700">${x.area > 0 ? fmtBRL(cm2) : "-"}</td>
-          </tr>`;
-        }).join("");
-        cont.innerText = `${lista.length} blocos/etapas`;
-      } else if (relatorioAtivo === "multifio") {
-        titulo.innerText = "Produção & Paradas Multifio";
-        sub.innerText = "Controle de serrada por tear, chapas 2,0/3,0 cm, fio diamantado e códigos de parada.";
-        headers = ["Data / Turno", "Tear / Serrada", "Bloco / Material", "Chapas (2cm / 3cm)", "Fio / Diâmetro", "Paradas", "Operador"];
-
-        const lista = DADOS.multifio.filter(m => {
-          if (sec !== "todos" && m.turno !== sec) return false;
-          if (q && !`${m.tear} ${m.serrada} ${m.bloco} ${m.material} ${m.operador}`.toLowerCase().includes(q)) return false;
-          return true;
-        });
-
-        tbody.innerHTML = lista.map(m => {
-          const pTxt = m.paradas.length ? m.paradas.map(p => `${p.codigo} (${p.descricao} - ${p.minutos}m)`).join(", ") : "Sem paradas";
-          rows.push([`${m.data} (${m.turno})`, `Tear ${m.tear} / Serr. ${m.serrada}`, `BL ${m.bloco} - ${m.material}`, `${m.ch02} / ${m.ch03}`, `${m.marcaFio} (${m.diamIni} -> ${m.diamFim})`, pTxt, m.operador]);
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 whitespace-nowrap">${m.data} <span class="text-slate-400">(${m.turno})</span></td>
-            <td class="px-4 py-2.5 font-semibold text-blue-700">Tear ${m.tear} / Serr. ${m.serrada}</td>
-            <td class="px-4 py-2.5"><strong>BL ${m.bloco}</strong> • ${m.material}</td>
-            <td class="px-4 py-2.5">2cm: <strong>${m.ch02}</strong> | 3cm: <strong>${m.ch03}</strong></td>
-            <td class="px-4 py-2.5">${m.marcaFio} • ${m.diamIni} → ${m.diamFim}</td>
-            <td class="px-4 py-2.5 text-amber-800">${pTxt}</td>
-            <td class="px-4 py-2.5">${m.operador}</td>
-          </tr>`;
-        }).join("");
-        cont.innerText = `${lista.length} serradas`;
-      } else if (relatorioAtivo === "resinagem") {
-        titulo.innerText = "Resinagem & Rastreio de Lotes";
-        sub.innerText = "Consumo de resina, catalisador e tela/manta por bloco, área e lote.";
-        headers = ["Data / Turno", "Processo", "Bloco / Material", "Chapas / Área", "Resina & Lote", "Catalisador & Lote", "Tela/Manta", "Consumo Resina (g/m²)"];
-
-        const lista = DADOS.resinagem.filter(r => {
-          if (sec !== "todos" && r.turno !== sec) return false;
-          if (q && !`${r.bloco} ${r.material} ${r.processo} ${r.resinaLote} ${r.catLote} ${r.telaLote}`.toLowerCase().includes(q)) return false;
-          return true;
-        });
-
-        tbody.innerHTML = lista.map(r => {
-          const gM2 = r.areaM2 > 0 ? r.resinaPesoG / r.areaM2 : 0;
-          rows.push([`${r.data} (${r.turno})`, r.processo, `BL ${r.bloco} - ${r.material}`, `${r.qtChapas} ch / ${r.areaM2} m²`, `${r.resinaPesoG}g (Lote ${r.resinaLote})`, `${r.catPesoG}g (Lote ${r.catLote})`, `${r.telaTipo} ${r.telaPesoG}g (Lote ${r.telaLote})`, gM2.toFixed(1)]);
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 whitespace-nowrap">${r.data} <span class="text-slate-400">(${r.turno})</span></td>
-            <td class="px-4 py-2.5 font-semibold text-blue-700">${r.processo}</td>
-            <td class="px-4 py-2.5"><strong>BL ${r.bloco}</strong> • ${r.material}</td>
-            <td class="px-4 py-2.5">${r.qtChapas} ch • <strong>${fmtNum(r.areaM2, 2)} m²</strong></td>
-            <td class="px-4 py-2.5">${r.resinaPesoG}g <span class="text-slate-400">(Lote ${r.resinaLote})</span></td>
-            <td class="px-4 py-2.5">${r.catPesoG}g <span class="text-slate-400">(Lote ${r.catLote})</span></td>
-            <td class="px-4 py-2.5">${r.telaTipo} • ${r.telaPesoG}g <span class="text-slate-400">(Lote ${r.telaLote})</span></td>
-            <td class="px-4 py-2.5 text-right font-semibold">${fmtNum(gM2, 1)} g/m²</td>
-          </tr>`;
-        }).join("");
-        cont.innerText = `${lista.length} apontamentos`;
-      } else if (relatorioAtivo === "retoque") {
-        titulo.innerText = "Controle de Retoque (Linha de Resina)";
-        sub.innerText = "Acompanhamento de chapas começadas/terminadas, lotes e insumos de retoque.";
-        headers = ["Data / Turno", "Linha / Horário", "Bloco / Material", "Chapas", "Status", "Insumo / Lote / Qtd", "Operador"];
-
-        const lista = DADOS.retoque.filter(rt => {
-          if (sec !== "todos" && rt.turno !== sec) return false;
-          if (q && !`${rt.bloco} ${rt.material} ${rt.status} ${rt.insumo} ${rt.lote} ${rt.operador}`.toLowerCase().includes(q)) return false;
-          return true;
-        });
-
-        tbody.innerHTML = lista.map(rt => {
-          rows.push([`${rt.data} (${rt.turno})`, `${rt.linha} (${rt.horaIni}-${rt.horaFim})`, `BL ${rt.bloco} - ${rt.material}`, rt.qtChapas, rt.status, `${rt.insumo} | Lote ${rt.lote} | ${rt.qtd} ${rt.un}`, rt.operador]);
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 whitespace-nowrap">${rt.data} <span class="text-slate-400">(${rt.turno})</span></td>
-            <td class="px-4 py-2.5">${rt.linha} (${rt.horaIni}–${rt.horaFim})</td>
-            <td class="px-4 py-2.5"><strong>BL ${rt.bloco}</strong> • ${rt.material}</td>
-            <td class="px-4 py-2.5 font-semibold">${rt.qtChapas}</td>
-            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">${rt.status}</span></td>
-            <td class="px-4 py-2.5">${rt.insumo} • Lote ${rt.lote} • <strong>${rt.qtd} ${rt.un}</strong></td>
-            <td class="px-4 py-2.5">${rt.operador}</td>
-          </tr>`;
-        }).join("");
-        cont.innerText = `${lista.length} registros`;
-      } else if (relatorioAtivo === "polimento") {
-        titulo.innerText = "Polimento, Velocidades & 20 Cabeças";
-        sub.innerText = "Desempenho da politriz, repasses, velocidades de esteira/trave e consulta das 20 cabeças.";
-        headers = ["Data / Turno", "Bloco / Material", "Processo", "Chapas / Área", "Esteira / Trave", "Repasse", "Cabeças"];
-
-        const lista = DADOS.polimento.filter(p => {
-          if (sec !== "todos" && p.repasse !== sec) return false;
-          if (q && !`${p.bloco} ${p.material} ${p.processo} ${p.operador} ${p.repasse}`.toLowerCase().includes(q)) return false;
-          return true;
-        });
-
-        tbody.innerHTML = lista.map((p, idx) => {
-          rows.push([`${p.data} (${p.turno})`, `BL ${p.bloco} - ${p.material}`, p.processo, `${p.chapas} / ${p.areaM2} m²`, `${p.esteira} / ${p.trave}`, p.repasse, `${p.cabecas.length} preenchidas`]);
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 whitespace-nowrap">${p.data} <span class="text-slate-400">(${p.turno})</span></td>
-            <td class="px-4 py-2.5"><strong>BL ${p.bloco}</strong> • ${p.material}</td>
-            <td class="px-4 py-2.5 font-semibold text-indigo-700">${p.processo}</td>
-            <td class="px-4 py-2.5">${p.chapas} • <strong>${fmtNum(p.areaM2, 2)} m²</strong></td>
-            <td class="px-4 py-2.5">${p.esteira} / ${p.trave}</td>
-            <td class="px-4 py-2.5">${p.repasse === "Sim" ? '<span class="text-amber-700 font-bold">Sim</span>' : "Não"}</td>
-            <td class="px-4 py-2.5 text-center">
-              <button onclick="abrirModalCabecas(${idx})" class="px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold border border-indigo-200">
-                Ver Cabeças
-              </button>
-            </td>
-          </tr>`;
-        }).join("");
-        cont.innerText = `${lista.length} blocos`;
-      }
-
-      thead.innerHTML = `<tr>${headers.map(h => `<th class="px-4 py-2.5">${h}</th>`).join("")}</tr>`;
-      ultimaExportacao = { headers, rows };
-    }
-
-    function abrirModalCabecas(idx) {
-      const p = DADOS.polimento[idx];
-      if (!p) return;
-      document.getElementById("modal-cab-titulo").innerText = `BL ${p.bloco} (${p.material}) — Cabeças Cadastradas`;
-      if (!p.cabecas.length) {
-        document.getElementById("modal-cab-conteudo").innerHTML = `<p class="col-span-4 text-xs text-slate-500">Nenhuma cabeça registrada neste apontamento.</p>`;
-      } else {
-        document.getElementById("modal-cab-conteudo").innerHTML = p.cabecas.map(c =>
-          `<div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
-            <div class="font-bold text-slate-700">Cabeça ${c.cabeca}</div>
-            <div class="text-slate-800 mt-0.5">Abrasivo: <strong>${c.grao}</strong></div>
-            <div class="text-slate-500">Lote: ${c.lote}</div>
-          </div>`
-        ).join("");
-      }
-      const m = document.getElementById("modalCabecas");
-      m.classList.remove("hidden");
-      m.classList.add("flex");
-    }
-
-    function fecharModalCabecas() {
-      const m = document.getElementById("modalCabecas");
-      m.classList.add("hidden");
-      m.classList.remove("flex");
-    }
-
-    function exportarCSVAtivo() {
-      const sep = ";";
-      const linhas = [
-        ultimaExportacao.headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(sep),
-        ...ultimaExportacao.rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(sep))
-      ];
-      const blob = new Blob(["﻿" + linhas.join("
-")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
+    function exportarCSV() {
+      const linhas = [...document.querySelectorAll("#rel-thead tr, #rel-tbody tr")].map(tr =>
+        [...tr.children].map(td => `"${td.innerText.replace(/"/g, '""')}"`).join(";")
+      );
+      const blob = new Blob(["\uFEFF" + linhas.join("\n")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `pazigram_relatorio_${relatorioAtivo}_v4.csv`;
+      a.href = URL.createObjectURL(blob);
+      a.download = `pazigram_${relTipo}.csv`;
       a.click();
-      URL.revokeObjectURL(url);
     }
 
-    window.onload = function() {
-      atualizarKPIsEGraficos();
-      configurarFiltroSecundario();
-      renderizarRelatorioAtivo();
+    async function enviarEAtualizar(action, payload, formEl, msg) {
+      setLoading(true, msg);
+      try {
+        dados = await chamarAPI(action, payload);
+        popularInsumos();
+        renderKPIsEGraficos();
+        renderEstoque();
+        renderRelatorio();
+        if (formEl) formEl.reset();
+        alert("Salvo com sucesso!");
+        mudarSecao("relatorios");
+      } catch (err) {
+        alert("Erro: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function salvarMultifio(e) {
+      e.preventDefault();
+      const parada = document.getElementById("mf-parada").value.trim();
+      enviarEAtualizar("salvarMultifio", {
+        tearN: document.getElementById("mf-tear").value,
+        serradaN: document.getElementById("mf-serrada").value,
+        turno: document.getElementById("mf-turno").value,
+        operador: sessao.nomeExibicao,
+        nBloco: document.getElementById("mf-bloco").value,
+        material: document.getElementById("mf-material").value,
+        qtChapas02: document.getElementById("mf-ch02").value,
+        qtChapas03: document.getElementById("mf-ch03").value,
+        paradas: parada ? [{ codigo: parada }] : [],
+        observacoes: document.getElementById("mf-obs").value
+      }, e.target, "Salvando multifio...");
+    }
+
+    function salvarResinagem(e) {
+      e.preventDefault();
+      const sel = document.getElementById("res-insumo");
+      enviarEAtualizar("salvarResinagem", {
+        turno: document.getElementById("res-turno").value,
+        encarregado: sessao.nomeExibicao,
+        operador: sessao.nomeExibicao,
+        nBloco: document.getElementById("res-bloco").value,
+        material: document.getElementById("res-material").value,
+        processoNome: document.getElementById("res-processo").value,
+        qtChapas: document.getElementById("res-qt").value,
+        comp: document.getElementById("res-comp").value,
+        alt: document.getElementById("res-alt").value,
+        resinaId: sel.value,
+        resinaNome: sel.value ? sel.options[sel.selectedIndex].getAttribute("data-nome") : "-",
+        resinaPesoG: document.getElementById("res-peso").value,
+        resinaLote: document.getElementById("res-lote").value
+      }, e.target, "Salvando resinagem...");
+    }
+
+    function salvarRetoque(e) {
+      e.preventDefault();
+      const sel = document.getElementById("rt-insumo");
+      enviarEAtualizar("salvarRetoque", {
+        turno: document.getElementById("rt-turno").value,
+        operador: sessao.nomeExibicao,
+        nBloco: document.getElementById("rt-bloco").value,
+        material: document.getElementById("rt-material").value,
+        qtChapas: document.getElementById("rt-qt").value,
+        statusChapas: document.getElementById("rt-status").value,
+        insumoId: sel.value,
+        insumoNome: sel.value ? sel.options[sel.selectedIndex].getAttribute("data-nome") : "-",
+        lote: document.getElementById("rt-lote").value,
+        quantidade: document.getElementById("rt-qtd").value,
+        unidade: sel.value ? sel.options[sel.selectedIndex].getAttribute("data-un") : ""
+      }, e.target, "Salvando retoque...");
+    }
+
+    function salvarPolimento(e) {
+      e.preventDefault();
+      enviarEAtualizar("salvarPolimento", {
+        turno: document.getElementById("pol-turno").value,
+        encarregado: sessao.nomeExibicao,
+        operador: sessao.nomeExibicao,
+        nBloco: document.getElementById("pol-bloco").value,
+        material: document.getElementById("pol-material").value,
+        processoNome: document.getElementById("pol-processo").value,
+        qtChapas: document.getElementById("pol-qt").value,
+        comp: document.getElementById("pol-comp").value,
+        alt: document.getElementById("pol-alt").value,
+        repasse: document.getElementById("pol-repasse").value
+      }, e.target, "Salvando polimento...");
+    }
+
+    function salvarMov(e) {
+      e.preventDefault();
+      enviarEAtualizar("registrarMovimentacao", {
+        tipo: document.getElementById("mov-tipo").value,
+        insumoId: document.getElementById("mov-insumo").value,
+        quantidade: document.getElementById("mov-qtd").value,
+        custoUnitario: document.getElementById("mov-custo").value,
+        materialBloco: document.getElementById("mov-ref").value,
+        etapa: document.getElementById("mov-etapa").value,
+        areaM2: 0,
+        responsavel: sessao.nomeExibicao
+      }, e.target, "Registrando movimentação...");
+    }
+
+    window.onload = async function() {
+      const saved = sessionStorage.getItem("pz_sessao");
+      if (saved) {
+        sessao = JSON.parse(saved);
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("app").classList.remove("hidden");
+        document.getElementById("user-badge").innerText = `${sessao.nomeExibicao} (${sessao.perfil})`;
+        await carregarDados();
+      }
     };
   </script>
 </body>
