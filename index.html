@@ -3,9 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>XControl Pazigram — Sistema Industrial & Relatórios</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
@@ -21,6 +25,9 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwVtuaRGBMNHSTZkRKK0X4Q0EKA7A5sYNvq6B6HesP0aj0ub1eImaDsW6mSCtq7HMnWJQ/exec";
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
   </script>
 
   <!-- Loading -->
@@ -52,7 +59,7 @@
           <input type="password" id="login-pass" required placeholder="Digite sua senha" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
         </div>
         <p id="login-erro" class="text-xs text-red-600 font-medium hidden"></p>
-        <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">
+        <button type="submit" id="btn-login" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold transition">
           Entrar
         </button>
       </form>
@@ -130,12 +137,14 @@
 
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 no-print">
-            <div class="flex flex-wrap gap-1.5">
-              <button onclick="setRelTipo('kardex')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">Kardex</button>
-              <button onclick="setRelTipo('multifio')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Multifio</button>
-              <button onclick="setRelTipo('resinagem')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Resinagem</button>
-              <button onclick="setRelTipo('retoque')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Retoque</button>
-              <button onclick="setRelTipo('polimento')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">Polimento</button>
+            <div class="flex flex-wrap gap-1.5" id="rel-tabs">
+              <button data-rel="posicao" onclick="setRelTipo('posicao')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">1. Posição Estoque</button>
+              <button data-rel="kardex" onclick="setRelTipo('kardex')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">2. Kardex</button>
+              <button data-rel="custo_bloco" onclick="setRelTipo('custo_bloco')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">3. Custo por Bloco</button>
+              <button data-rel="multifio" onclick="setRelTipo('multifio')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">4. Multifio</button>
+              <button data-rel="resinagem" onclick="setRelTipo('resinagem')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">5. Resinagem</button>
+              <button data-rel="retoque" onclick="setRelTipo('retoque')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">6. Retoque</button>
+              <button data-rel="polimento" onclick="setRelTipo('polimento')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300">7. Polimento</button>
             </div>
             <div class="flex items-center gap-2">
               <input type="text" id="rel-busca" onkeyup="renderRelatorio()" placeholder="Buscar..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white" />
@@ -168,7 +177,7 @@
           <input type="number" min="0" id="mf-ch03" placeholder="Chapas 3,0 cm" class="rounded-lg border border-slate-300 p-2.5" />
           <input type="text" id="mf-parada" placeholder="Parada (Ex: 03 - Lubrificar)" class="rounded-lg border border-slate-300 p-2.5" />
           <input type="text" id="mf-obs" placeholder="Observações" class="sm:col-span-3 rounded-lg border border-slate-300 p-2.5" />
-          <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold p-2.5">Salvar Multifio</button>
+          <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold p-2.5">Salvar Multifio</button>
         </form>
       </section>
 
@@ -189,7 +198,7 @@
           <select id="res-insumo" class="rounded-lg border border-slate-300 p-2.5 bg-white insumo-select"></select>
           <input type="number" step="1" min="0" id="res-peso" placeholder="Resina (g)" class="rounded-lg border border-slate-300 p-2.5" />
           <input type="text" id="res-lote" placeholder="Lote Resina" class="rounded-lg border border-slate-300 p-2.5" />
-          <button type="submit" class="sm:col-span-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold p-2.5">Salvar Resinagem</button>
+          <button type="submit" class="sm:col-span-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold p-2.5">Salvar Resinagem</button>
         </form>
       </section>
 
@@ -211,7 +220,7 @@
           <select id="rt-insumo" class="rounded-lg border border-slate-300 p-2.5 bg-white insumo-select"></select>
           <input type="text" id="rt-lote" placeholder="Lote" class="rounded-lg border border-slate-300 p-2.5" />
           <input type="number" step="0.01" min="0" id="rt-qtd" placeholder="Quantidade" class="rounded-lg border border-slate-300 p-2.5" />
-          <button type="submit" class="sm:col-span-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold p-2.5">Salvar Retoque</button>
+          <button type="submit" class="sm:col-span-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold p-2.5">Salvar Retoque</button>
         </form>
       </section>
 
@@ -233,24 +242,89 @@
             <option value="Não">Repasse: Não</option>
             <option value="Sim">Repasse: Sim</option>
           </select>
-          <button type="submit" class="sm:col-span-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold p-2.5">Salvar Polimento</button>
+          <button type="submit" class="sm:col-span-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold p-2.5">Salvar Polimento</button>
         </form>
       </section>
 
-      <!-- SEÇÃO 6: ENTRADA NF / SAÍDA -->
-      <section id="sec-almoxarifado" class="hidden bg-white rounded-xl border border-slate-200 p-6">
-        <h2 class="text-sm font-bold text-slate-900 mb-4">Entrada de NF / Saída Avulsa</h2>
-        <form onsubmit="salvarMov(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-          <select id="mov-tipo" class="rounded-lg border border-slate-300 p-2.5 bg-white">
-            <option value="Entrada">Entrada (NF)</option>
-            <option value="Saída">Saída (Consumo)</option>
-          </select>
-          <select id="mov-insumo" required class="rounded-lg border border-slate-300 p-2.5 bg-white insumo-select"></select>
-          <input type="number" step="0.01" min="0.01" id="mov-qtd" required placeholder="Quantidade" class="rounded-lg border border-slate-300 p-2.5" />
-          <input type="number" step="0.01" min="0" id="mov-custo" placeholder="Custo Unit. (R$)" class="rounded-lg border border-slate-300 p-2.5" />
-          <input type="text" id="mov-ref" required placeholder="NF / Bloco / Material" class="sm:col-span-2 rounded-lg border border-slate-300 p-2.5" />
-          <input type="text" id="mov-etapa" value="Almoxarifado" class="rounded-lg border border-slate-300 p-2.5" />
-          <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold p-2.5">Registrar</button>
+      <!-- SEÇÃO 6: ENTRADA NF (LEITOR PDF AUTOMÁTICO + SEM DUPLICIDADE) / SAÍDA -->
+      <section id="sec-almoxarifado" class="hidden bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Entrada de Nota Fiscal (PDF ou Manual) & Saída Avulsa</h2>
+            <p class="text-xs text-slate-500">Ao ler o PDF, o sistema preenche os dados, bloqueia notas já lançadas para evitar duplicidade e permite editar antes ou gravar direto.</p>
+          </div>
+          <a id="pdf-preview-link" href="#" target="_blank" class="hidden px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+            Abrir PDF Anexo
+          </a>
+        </div>
+
+        <!-- Leitor de PDF da Nota -->
+        <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="block text-xs font-bold text-blue-950">
+              1. Leitor Automático de Nota Fiscal (PDF)
+              <span class="block font-normal text-blue-800 mt-0.5">Extrai Nº da NF, quantidade, valor unitário e valor da mercadoria sem usar cache antigo.</span>
+            </label>
+            <input type="file" id="nf-pdf-file" accept="application/pdf" onchange="lerNotaPDF(event)" class="text-xs text-slate-700 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <input type="checkbox" id="nf-auto-salvar" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <label for="nf-auto-salvar" class="text-xs font-medium text-blue-950 cursor-pointer">
+              Salvar automaticamente assim que ler o PDF (quando NF, Insumo, Quantidade e Valor forem identificados sem duplicidade)
+            </label>
+          </div>
+
+          <div id="pdf-status" class="hidden text-xs text-slate-700 bg-white rounded-lg border border-blue-100 p-3 space-y-1.5">
+            <p id="pdf-resumo" class="font-semibold text-blue-900"></p>
+            <p id="pdf-duplicidade-alerta" class="hidden text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+            <details class="text-[11px] text-slate-500">
+              <summary class="cursor-pointer font-medium text-slate-600">Ver texto extraído do PDF para conferência</summary>
+              <pre id="pdf-texto-bruto" class="mt-2 whitespace-pre-wrap max-h-36 overflow-y-auto bg-slate-50 p-2 rounded border border-slate-200"></pre>
+            </details>
+          </div>
+        </div>
+
+        <!-- Formulário Editável -->
+        <form id="form-mov" onsubmit="salvarMov(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Tipo de Movimentação</label>
+            <select id="mov-tipo" onchange="checarDuplicidadeNF()" class="w-full rounded-lg border border-slate-300 p-2.5 bg-white">
+              <option value="Entrada">Entrada (NF)</option>
+              <option value="Saída">Saída (Consumo)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-600 mb-1">Insumo Cadastrado (Editável)</label>
+            <select id="mov-insumo" onchange="checarDuplicidadeNF()" required class="w-full rounded-lg border border-slate-300 p-2.5 bg-white insumo-select"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Nº da Nota / Referência</label>
+            <input type="text" id="mov-ref" oninput="checarDuplicidadeNF()" required placeholder="Ex: NF 1042 - Fornecedor" class="w-full rounded-lg border border-slate-300 p-2.5" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Quantidade</label>
+            <input type="number" step="0.001" min="0.001" id="mov-qtd" oninput="recalcularValoresNF('qtd'); checarDuplicidadeNF();" required placeholder="0,00" class="w-full rounded-lg border border-slate-300 p-2.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Preço Unitário (R$)</label>
+            <input type="number" step="0.0001" min="0" id="mov-custo" oninput="recalcularValoresNF('unit')" placeholder="0,00" class="w-full rounded-lg border border-slate-300 p-2.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Valor Mercadoria / Total (R$)</label>
+            <input type="number" step="0.01" min="0" id="mov-total" oninput="recalcularValoresNF('total')" placeholder="0,00" class="w-full rounded-lg border border-slate-300 p-2.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Setor / Etapa</label>
+            <input type="text" id="mov-etapa" value="Almoxarifado" class="w-full rounded-lg border border-slate-300 p-2.5" />
+          </div>
+
+          <div class="sm:col-span-4 flex justify-end pt-1">
+            <button type="submit" id="btn-salvar-mov" class="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold transition">
+              Confirmar e Registrar no Estoque
+            </button>
+          </div>
         </form>
       </section>
 
@@ -267,6 +341,7 @@
                 <th class="px-4 py-2.5 text-right">Saldo</th>
                 <th class="px-4 py-2.5 text-right">Mínimo</th>
                 <th class="px-4 py-2.5 text-right">Custo Médio</th>
+                <th class="px-4 py-2.5 text-right">Valor Total</th>
               </tr>
             </thead>
             <tbody id="estoque-tbody" class="divide-y divide-slate-100"></tbody>
@@ -277,15 +352,36 @@
     </main>
   </div>
 
+  <!-- Modal Cabeças Polimento -->
+  <div id="modalCabecas" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <h3 id="modal-cab-titulo" class="text-sm font-bold text-slate-900">Configuração das Cabeças</h3>
+        <button onclick="fecharModalCabecas()" class="text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+      </div>
+      <div id="modal-cab-conteudo" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-80 overflow-y-auto text-xs"></div>
+      <div class="flex justify-end mt-4 pt-3 border-t border-slate-100">
+        <button onclick="fecharModalCabecas()" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let sessao = null;
     let dados = { insumos: [], movimentacoes: [], multifios: [], resinagens: [], retoques: [], polimentos: [] };
-    let relTipo = "kardex";
+    let relTipo = "posicao";
     let chartCat = null, chartEtapa = null;
+    let pdfObjectUrl = null;
+    let enviandoRequisicao = false;
+    let ultimoHashEnviado = "";
+    let ultimoEnvioTimestamp = 0;
 
     function setLoading(show, msg = "Sincronizando...") {
       document.getElementById("loading-msg").innerText = msg;
       document.getElementById("loading").style.display = show ? "flex" : "none";
+      document.querySelectorAll("button[type='submit']").forEach(btn => {
+        btn.disabled = show;
+      });
     }
 
     async function chamarAPI(action, payload = {}) {
@@ -293,10 +389,17 @@
         throw new Error("Configure a URL /exec do Apps Script na variável APPS_SCRIPT_URL.");
       }
       const isAdmin = Boolean(sessao && String(sessao.perfil).toLowerCase() === "admin");
-      const res = await fetch(APPS_SCRIPT_URL, {
+      const urlSemCache = `${APPS_SCRIPT_URL}?t=${Date.now()}`;
+      const res = await fetch(urlSemCache, {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action, isAdmin, payload })
+        body: JSON.stringify({
+          action,
+          isAdmin,
+          requestId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          payload
+        })
       });
       if (!res.ok) {
         throw new Error("Falha HTTP (" + res.status + ") ao conectar com o Apps Script.");
@@ -308,6 +411,8 @@
 
     async function fazerLogin(e) {
       e.preventDefault();
+      if (enviandoRequisicao) return;
+      enviandoRequisicao = true;
       const erro = document.getElementById("login-erro");
       erro.classList.add("hidden");
       setLoading(true, "Autenticando...");
@@ -332,6 +437,8 @@
         erro.innerText = err.message;
         erro.classList.remove("hidden");
         setLoading(false);
+      } finally {
+        enviandoRequisicao = false;
       }
     }
 
@@ -343,13 +450,14 @@
     }
 
     async function carregarDados() {
-      setLoading(true, "Carregando dados da planilha...");
+      setLoading(true, "Carregando dados atualizados...");
       try {
         dados = await chamarAPI("getDados");
         popularInsumos();
         renderKPIsEGraficos();
         renderEstoque();
         renderRelatorio();
+        checarDuplicidadeNF();
       } catch (err) {
         alert(err.message);
       } finally {
@@ -358,10 +466,14 @@
     }
 
     function popularInsumos() {
-      const opts = `<option value="">-- Insumo (opcional) --</option>` + (dados.insumos || []).map(i =>
-        `<option value="${i.id}" data-nome="${i.nome}" data-un="${i.unidade}">${i.id} - ${i.nome} (${i.estoqueAtual} ${i.unidade})</option>`
-      ).join("");
-      document.querySelectorAll(".insumo-select").forEach(sel => { sel.innerHTML = opts; });
+      const selects = document.querySelectorAll(".insumo-select");
+      selects.forEach(sel => {
+        const valorAnterior = sel.value;
+        sel.innerHTML = `<option value="">-- Selecione o Insumo --</option>` + (dados.insumos || []).map(i =>
+          `<option value="${i.id}" data-nome="${i.nome}" data-un="${i.unidade}">${i.id} - ${i.nome} (${i.estoqueAtual} ${i.unidade})</option>`
+        ).join("");
+        if (valorAnterior) sel.value = valorAnterior;
+      });
     }
 
     function mudarSecao(sec) {
@@ -380,6 +492,210 @@
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
+    function parseNumBR(s) {
+      if (!s) return NaN;
+      let clean = String(s).replace(/[^\d,.-]/g, "").trim();
+      if (!clean) return NaN;
+      if (clean.includes(",") && clean.includes(".")) {
+        clean = clean.replace(/\./g, "").replace(",", ".");
+      } else if (clean.includes(",")) {
+        clean = clean.replace(",", ".");
+      }
+      return parseFloat(clean);
+    }
+
+    // =========================================================================
+    // CONTROLE ANTI-DUPLICIDADE E LEITOR DE PDF
+    // =========================================================================
+    function extrairNumeroNFNormalizado(texto) {
+      const m = String(texto || "").match(/(?:NF-?e?|NOTA\s*FISCAL|N[º°o\.]*)?\s*0*(\d{2,10})/i);
+      return m ? m[1] : "";
+    }
+
+    function verificarNFJaLancada(tipo, insumoId, refTexto, qtd) {
+      if (tipo !== "Entrada") return null;
+      const numNF = extrairNumeroNFNormalizado(refTexto);
+      const refNorm = String(refTexto || "").trim().toLowerCase();
+      if (!numNF && !refNorm) return null;
+
+      return (dados.movimentacoes || []).find(m => {
+        if (m.tipo !== "Entrada") return false;
+        const mNumNF = extrairNumeroNFNormalizado(m.materialBloco);
+        const mRefNorm = String(m.materialBloco || "").trim().toLowerCase();
+        const mesmaNota = (numNF && mNumNF && numNF === mNumNF) || (refNorm && mRefNorm === refNorm);
+        if (!mesmaNota) return false;
+        if (insumoId && String(m.insumoId) !== String(insumoId)) return false;
+        if (!isNaN(qtd) && qtd > 0 && Math.abs(Number(m.quantidade) - qtd) > 0.001) return false;
+        return true;
+      }) || null;
+    }
+
+    function checarDuplicidadeNF() {
+      const alertaEl = document.getElementById("pdf-duplicidade-alerta");
+      const statusBox = document.getElementById("pdf-status");
+      if (!alertaEl) return false;
+
+      const tipo = document.getElementById("mov-tipo").value;
+      const insumoId = document.getElementById("mov-insumo").value;
+      const ref = document.getElementById("mov-ref").value;
+      const qtd = parseFloat(document.getElementById("mov-qtd").value);
+
+      const duplicada = verificarNFJaLancada(tipo, insumoId, ref, qtd);
+      if (duplicada) {
+        statusBox.classList.remove("hidden");
+        alertaEl.innerText = `Atenção: já existe entrada registrada para "${duplicada.materialBloco}" (${duplicada.insumoNome}, Qtd: ${duplicada.quantidade}, em ${duplicada.data}). Registro bloqueado para evitar duplicidade.`;
+        alertaEl.classList.remove("hidden");
+        return true;
+      } else {
+        alertaEl.classList.add("hidden");
+        alertaEl.innerText = "";
+        return false;
+      }
+    }
+
+    function recalcularValoresNF(origem) {
+      const qtdEl = document.getElementById("mov-qtd");
+      const unitEl = document.getElementById("mov-custo");
+      const totEl = document.getElementById("mov-total");
+
+      const qtd = parseFloat(qtdEl.value);
+      const unit = parseFloat(unitEl.value);
+      const total = parseFloat(totEl.value);
+
+      if (origem === "qtd") {
+        if (!isNaN(qtd) && qtd > 0 && !isNaN(unit) && unit > 0) {
+          totEl.value = (qtd * unit).toFixed(2);
+        } else if (!isNaN(qtd) && qtd > 0 && !isNaN(total) && total > 0) {
+          unitEl.value = (total / qtd).toFixed(4);
+        }
+      } else if (origem === "unit") {
+        if (!isNaN(qtd) && qtd > 0 && !isNaN(unit) && unit >= 0) {
+          totEl.value = (qtd * unit).toFixed(2);
+        }
+      } else if (origem === "total") {
+        if (!isNaN(qtd) && qtd > 0 && !isNaN(total) && total >= 0) {
+          unitEl.value = (total / qtd).toFixed(4);
+        }
+      }
+    }
+
+    async function lerNotaPDF(event) {
+      const inputEl = event.target;
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+
+      if (pdfObjectUrl) URL.revokeObjectURL(pdfObjectUrl);
+      pdfObjectUrl = URL.createObjectURL(file);
+      const linkEl = document.getElementById("pdf-preview-link");
+      linkEl.href = pdfObjectUrl;
+      linkEl.classList.remove("hidden");
+
+      document.getElementById("mov-tipo").value = "Entrada";
+
+      const statusBox = document.getElementById("pdf-status");
+      const resumoEl = document.getElementById("pdf-resumo");
+      const brutoEl = document.getElementById("pdf-texto-bruto");
+      statusBox.classList.remove("hidden");
+      resumoEl.innerText = "Lendo arquivo PDF...";
+      brutoEl.innerText = "";
+
+      try {
+        if (!window.pdfjsLib) {
+          throw new Error("Biblioteca PDF.js indisponível. Preencha os campos manualmente.");
+        }
+
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+        let textoCompleto = "";
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const pageText = content.items.map(it => it.str).join(" ");
+          textoCompleto += pageText + "\n";
+        }
+
+        brutoEl.innerText = textoCompleto.trim() || "(PDF sem texto selecionável — provavelmente imagem escaneada. Preencha manualmente abaixo.)";
+
+        let numNF = "";
+        const mNF = textoCompleto.match(/(?:N[º°o\.]*|NOTA\s*FISCAL|NF-?e)[^\d]{0,15}(\d{1,9}(?:[.\s]\d{3})*)/i)
+          || file.name.match(/(\d{3,9})/);
+        if (mNF) {
+          numNF = mNF[1].replace(/[.\s]/g, "").replace(/^0+/, "") || mNF[1];
+        }
+
+        let valorMercadoria = NaN;
+        const mValProd = textoCompleto.match(/(?:VALOR\s+TOTAL\s+DOS\s+PRODUTOS|VALOR\s+DOS\s+PRODUTOS|V\.\s*TOTAL\s+PRODUTOS|VALOR\s+TOTAL\s+DA\s+NOTA|VALOR\s+TOTAL)[^\d]{0,25}(\d{1,3}(?:\.\d{3})*,\d{2})/i);
+        if (mValProd) {
+          valorMercadoria = parseNumBR(mValProd[1]);
+        } else {
+          const todosValores = [...textoCompleto.matchAll(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/g)].map(m => parseNumBR(m[1])).filter(v => !isNaN(v) && v > 0);
+          if (todosValores.length) {
+            valorMercadoria = Math.max(...todosValores);
+          }
+        }
+
+        let qtdExtraida = NaN;
+        let unitExtraido = NaN;
+        const mItem = textoCompleto.match(/\b(?:KG|UN|M2|M²|LT|L|PC|CX|KIT|M)\b\s+(\d{1,6}(?:[.,]\d{1,4})?)\s+(\d{1,3}(?:\.\d{3})*,\d{2,4})\s+(\d{1,3}(?:\.\d{3})*,\d{2})/i);
+        if (mItem) {
+          qtdExtraida = parseNumBR(mItem[1]);
+          unitExtraido = parseNumBR(mItem[2]);
+          if (isNaN(valorMercadoria)) valorMercadoria = parseNumBR(mItem[3]);
+        } else {
+          const mQtd = textoCompleto.match(/(?:QTD|QUANTIDADE)[^\d]{0,15}(\d{1,6}(?:[.,]\d{1,3})?)/i);
+          if (mQtd) qtdExtraida = parseNumBR(mQtd[1]);
+
+          const mUnit = textoCompleto.match(/(?:V(?:ALOR)?\.?\s*UNIT(?:[ÁA]RIO)?|PRE[ÇC]O\s*UNIT)[^\d]{0,15}(\d{1,3}(?:\.\d{3})*,\d{2,4})/i);
+          if (mUnit) unitExtraido = parseNumBR(mUnit[1]);
+        }
+
+        const textoLower = textoCompleto.toLowerCase();
+        const insumoEncontrado = (dados.insumos || []).find(ins => {
+          const palavras = ins.nome.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
+          return palavras.some(p => textoLower.includes(p));
+        });
+
+        document.getElementById("mov-ref").value = numNF ? `NF ${numNF}` : file.name.replace(/\.pdf$/i, "");
+        document.getElementById("mov-qtd").value = (!isNaN(qtdExtraida) && qtdExtraida > 0) ? qtdExtraida : "";
+        document.getElementById("mov-custo").value = (!isNaN(unitExtraido) && unitExtraido > 0) ? unitExtraido : "";
+        document.getElementById("mov-total").value = (!isNaN(valorMercadoria) && valorMercadoria > 0) ? valorMercadoria.toFixed(2) : "";
+
+        if ((!unitExtraido || isNaN(unitExtraido)) && !isNaN(valorMercadoria) && valorMercadoria > 0 && !isNaN(qtdExtraida) && qtdExtraida > 0) {
+          document.getElementById("mov-custo").value = (valorMercadoria / qtdExtraida).toFixed(4);
+        }
+
+        document.getElementById("mov-insumo").value = insumoEncontrado ? insumoEncontrado.id : "";
+
+        const achados = [
+          numNF ? `NF ${numNF}` : "NF não localizada",
+          !isNaN(qtdExtraida) ? `Qtd: ${qtdExtraida}` : "Qtd não localizada",
+          !isNaN(unitExtraido) ? `Unit: ${fmtBRL(unitExtraido)}` : null,
+          !isNaN(valorMercadoria) ? `Total: ${fmtBRL(valorMercadoria)}` : "Total não localizado",
+          insumoEncontrado ? `Insumo: ${insumoEncontrado.nome}` : "Selecione o insumo"
+        ].filter(Boolean).join(" • ");
+
+        const jaExiste = checarDuplicidadeNF();
+        const autoSalvar = document.getElementById("nf-auto-salvar").checked;
+
+        if (jaExiste) {
+          resumoEl.innerText = `Leitura concluída (${achados}), mas esta nota já consta no sistema.`;
+        } else if (autoSalvar && numNF && insumoEncontrado && !isNaN(qtdExtraida) && qtdExtraida > 0 && !isNaN(valorMercadoria) && valorMercadoria > 0) {
+          resumoEl.innerText = `Leitura concluída (${achados}). Salvando automaticamente...`;
+          await executarEnvioMovimentacao(document.getElementById("form-mov"));
+        } else {
+          resumoEl.innerText = `Leitura concluída (${achados}). Revise ou edite qualquer campo abaixo antes de confirmar.`;
+        }
+      } catch (err) {
+        resumoEl.innerText = "Não foi possível ler automaticamente o PDF (" + err.message + "). Preencha os campos manualmente.";
+      } finally {
+        inputEl.value = "";
+      }
+    }
+
+    // =========================================================================
+    // KPIs, GRÁFICOS E RELATÓRIOS
+    // =========================================================================
     function renderKPIsEGraficos() {
       const valEst = (dados.insumos || []).reduce((a, i) => a + (Number(i.estoqueAtual) || 0) * (Number(i.custoMedio) || 0), 0);
       const alertas = (dados.insumos || []).filter(i => (Number(i.estoqueAtual) || 0) <= (Number(i.estoqueMinimo) || 0)).length;
@@ -420,20 +736,57 @@
           <td class="px-4 py-2 text-right font-semibold">${i.estoqueAtual} ${i.unidade}</td>
           <td class="px-4 py-2 text-right text-slate-500">${i.estoqueMinimo} ${i.unidade}</td>
           <td class="px-4 py-2 text-right">${fmtBRL(i.custoMedio)}</td>
+          <td class="px-4 py-2 text-right font-semibold">${fmtBRL((Number(i.estoqueAtual) || 0) * (Number(i.custoMedio) || 0))}</td>
         </tr>`).join("");
     }
 
-    function setRelTipo(t) { relTipo = t; renderRelatorio(); }
+    function setRelTipo(t) {
+      relTipo = t;
+      document.querySelectorAll(".rel-btn").forEach(btn => {
+        const ativo = btn.getAttribute("data-rel") === t;
+        btn.className = ativo
+          ? "rel-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white"
+          : "rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300";
+      });
+      renderRelatorio();
+    }
 
     function renderRelatorio() {
       const q = document.getElementById("rel-busca").value.toLowerCase().trim();
       const thead = document.getElementById("rel-thead");
       const tbody = document.getElementById("rel-tbody");
 
-      if (relTipo === "kardex") {
+      if (relTipo === "posicao") {
+        thead.innerHTML = `<tr><th class="px-4 py-2">Código</th><th class="px-4 py-2">Insumo</th><th class="px-4 py-2">Categoria</th><th class="px-4 py-2 text-right">Saldo</th><th class="px-4 py-2 text-right">Mínimo</th><th class="px-4 py-2 text-right">Custo Médio</th><th class="px-4 py-2 text-right">Valor Total</th><th class="px-4 py-2 text-center">Status</th></tr>`;
+        const rows = (dados.insumos || []).filter(i => !q || JSON.stringify(i).toLowerCase().includes(q));
+        tbody.innerHTML = rows.map(i => {
+          const crit = (Number(i.estoqueAtual) || 0) <= (Number(i.estoqueMinimo) || 0);
+          return `<tr>
+            <td class="px-4 py-2 font-mono">${i.id}</td>
+            <td class="px-4 py-2 font-semibold">${i.nome}</td>
+            <td class="px-4 py-2">${i.categoria}</td>
+            <td class="px-4 py-2 text-right font-semibold">${i.estoqueAtual} ${i.unidade}</td>
+            <td class="px-4 py-2 text-right">${i.estoqueMinimo} ${i.unidade}</td>
+            <td class="px-4 py-2 text-right">${fmtBRL(i.custoMedio)}</td>
+            <td class="px-4 py-2 text-right font-semibold">${fmtBRL(i.estoqueAtual * i.custoMedio)}</td>
+            <td class="px-4 py-2 text-center">${crit ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">Repor</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">OK</span>'}</td>
+          </tr>`;
+        }).join("");
+      } else if (relTipo === "kardex") {
         thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Tipo</th><th class="px-4 py-2">Insumo</th><th class="px-4 py-2">Qtd</th><th class="px-4 py-2">Valor</th><th class="px-4 py-2">Bloco/NF</th><th class="px-4 py-2">Etapa</th></tr>`;
         const rows = (dados.movimentacoes || []).filter(m => !q || JSON.stringify(m).toLowerCase().includes(q));
         tbody.innerHTML = rows.map(m => `<tr><td class="px-4 py-2">${m.data}</td><td class="px-4 py-2">${m.tipo}</td><td class="px-4 py-2">${m.insumoNome}</td><td class="px-4 py-2">${m.quantidade}</td><td class="px-4 py-2">${fmtBRL(m.valorTotal)}</td><td class="px-4 py-2">${m.materialBloco}</td><td class="px-4 py-2">${m.etapa}</td></tr>`).join("");
+      } else if (relTipo === "custo_bloco") {
+        thead.innerHTML = `<tr><th class="px-4 py-2">Bloco / Material</th><th class="px-4 py-2">Etapa</th><th class="px-4 py-2 text-right">Área (m²)</th><th class="px-4 py-2 text-right">Custo Total</th><th class="px-4 py-2 text-right">Custo / m²</th></tr>`;
+        const mapa = {};
+        (dados.movimentacoes || []).filter(m => m.tipo === "Saída").forEach(m => {
+          const k = `${m.materialBloco}__${m.etapa}`;
+          if (!mapa[k]) mapa[k] = { bloco: m.materialBloco, etapa: m.etapa, area: 0, custo: 0 };
+          mapa[k].area += Number(m.areaM2) || 0;
+          mapa[k].custo += Number(m.valorTotal) || 0;
+        });
+        const rows = Object.values(mapa).filter(x => !q || JSON.stringify(x).toLowerCase().includes(q));
+        tbody.innerHTML = rows.map(x => `<tr><td class="px-4 py-2 font-semibold">${x.bloco}</td><td class="px-4 py-2">${x.etapa}</td><td class="px-4 py-2 text-right">${x.area > 0 ? x.area.toFixed(2) + " m²" : "-"}</td><td class="px-4 py-2 text-right font-semibold">${fmtBRL(x.custo)}</td><td class="px-4 py-2 text-right font-bold text-blue-700">${x.area > 0 ? fmtBRL(x.custo / x.area) : "-"}</td></tr>`).join("");
       } else if (relTipo === "multifio") {
         thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Tear</th><th class="px-4 py-2">Bloco</th><th class="px-4 py-2">Material</th><th class="px-4 py-2">2cm / 3cm</th><th class="px-4 py-2">Operador</th></tr>`;
         const rows = (dados.multifios || []).filter(m => !q || JSON.stringify(m).toLowerCase().includes(q));
@@ -447,10 +800,38 @@
         const rows = (dados.retoques || []).filter(rt => !q || JSON.stringify(rt).toLowerCase().includes(q));
         tbody.innerHTML = rows.map(rt => `<tr><td class="px-4 py-2">${rt.data}</td><td class="px-4 py-2">${rt.nBloco}</td><td class="px-4 py-2">${rt.material}</td><td class="px-4 py-2">${rt.qtChapas}</td><td class="px-4 py-2">${rt.statusChapas}</td><td class="px-4 py-2">${rt.insumoNome}</td></tr>`).join("");
       } else {
-        thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Bloco</th><th class="px-4 py-2">Material</th><th class="px-4 py-2">Processo</th><th class="px-4 py-2">Área m²</th><th class="px-4 py-2">Repasse</th></tr>`;
+        thead.innerHTML = `<tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Bloco</th><th class="px-4 py-2">Material</th><th class="px-4 py-2">Processo</th><th class="px-4 py-2">Área m²</th><th class="px-4 py-2">Repasse</th><th class="px-4 py-2 text-center">Cabeças</th></tr>`;
         const rows = (dados.polimentos || []).filter(p => !q || JSON.stringify(p).toLowerCase().includes(q));
-        tbody.innerHTML = rows.map(p => `<tr><td class="px-4 py-2">${p.data}</td><td class="px-4 py-2">${p.bloco}</td><td class="px-4 py-2">${p.material}</td><td class="px-4 py-2">${p.processo}</td><td class="px-4 py-2">${p.areaM2}</td><td class="px-4 py-2">${p.repasse}</td></tr>`).join("");
+        tbody.innerHTML = rows.map((p, idx) => `<tr>
+          <td class="px-4 py-2">${p.data}</td>
+          <td class="px-4 py-2">${p.bloco}</td>
+          <td class="px-4 py-2">${p.material}</td>
+          <td class="px-4 py-2">${p.processo}</td>
+          <td class="px-4 py-2">${p.areaM2}</td>
+          <td class="px-4 py-2">${p.repasse}</td>
+          <td class="px-4 py-2 text-center"><button onclick="abrirModalCabecas(${idx})" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200">Ver</button></td>
+        </tr>`).join("");
       }
+    }
+
+    function abrirModalCabecas(idx) {
+      const p = (dados.polimentos || [])[idx];
+      if (!p) return;
+      let cabecas = [];
+      try { cabecas = JSON.parse(p.cabecasJson || "[]"); } catch (e) {}
+      document.getElementById("modal-cab-titulo").innerText = `BL ${p.bloco} (${p.material}) — Cabeças`;
+      document.getElementById("modal-cab-conteudo").innerHTML = cabecas.length
+        ? cabecas.map(c => `<div class="p-2 rounded border bg-slate-50"><strong>Cabeça ${c.cabeca}</strong><div>${c.grao || "-"}</div><div class="text-slate-500">Lote: ${c.lote || "-"}</div></div>`).join("")
+        : `<p class="col-span-4 text-xs text-slate-500">Nenhuma cabeça registrada neste apontamento.</p>`;
+      const m = document.getElementById("modalCabecas");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function fecharModalCabecas() {
+      const m = document.getElementById("modalCabecas");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
     }
 
     function exportarCSV() {
@@ -465,20 +846,34 @@
     }
 
     async function enviarEAtualizar(action, payload, formEl, msg) {
+      if (enviandoRequisicao) return;
+      const hashAtual = JSON.stringify({ action, payload });
+      const agora = Date.now();
+      if (hashAtual === ultimoHashEnviado && (agora - ultimoEnvioTimestamp) < 15000) {
+        alert("Este mesmo lançamento acabou de ser enviado. Aguarde antes de repetir.");
+        return;
+      }
+
+      enviandoRequisicao = true;
       setLoading(true, msg);
       try {
         dados = await chamarAPI(action, payload);
+        ultimoHashEnviado = hashAtual;
+        ultimoEnvioTimestamp = Date.now();
         popularInsumos();
         renderKPIsEGraficos();
         renderEstoque();
         renderRelatorio();
         if (formEl) formEl.reset();
+        document.getElementById("pdf-status").classList.add("hidden");
+        document.getElementById("pdf-preview-link").classList.add("hidden");
         alert("Salvo com sucesso!");
         mudarSecao("relatorios");
       } catch (err) {
         alert("Erro: " + err.message);
       } finally {
         setLoading(false);
+        enviandoRequisicao = false;
       }
     }
 
@@ -553,28 +948,49 @@
       }, e.target, "Salvando polimento...");
     }
 
-    function salvarMov(e) {
-      e.preventDefault();
-      enviarEAtualizar("registrarMovimentacao", {
+    async function executarEnvioMovimentacao(formEl) {
+      if (checarDuplicidadeNF()) {
+        alert("Esta Nota Fiscal / Referência já está registrada no estoque. Envio bloqueado para evitar duplicidade.");
+        return;
+      }
+      const qtd = parseFloat(document.getElementById("mov-qtd").value);
+      let unit = parseFloat(document.getElementById("mov-custo").value);
+      const total = parseFloat(document.getElementById("mov-total").value);
+      if ((isNaN(unit) || unit <= 0) && !isNaN(total) && total > 0 && !isNaN(qtd) && qtd > 0) {
+        unit = Number((total / qtd).toFixed(4));
+      }
+      await enviarEAtualizar("registrarMovimentacao", {
         tipo: document.getElementById("mov-tipo").value,
         insumoId: document.getElementById("mov-insumo").value,
-        quantidade: document.getElementById("mov-qtd").value,
-        custoUnitario: document.getElementById("mov-custo").value,
-        materialBloco: document.getElementById("mov-ref").value,
-        etapa: document.getElementById("mov-etapa").value,
+        quantidade: qtd,
+        custoUnitario: isNaN(unit) ? "" : unit,
+        materialBloco: document.getElementById("mov-ref").value.trim(),
+        etapa: document.getElementById("mov-etapa").value.trim(),
         areaM2: 0,
         responsavel: sessao.nomeExibicao
-      }, e.target, "Registrando movimentação...");
+      }, formEl, "Registrando movimentação...");
+    }
+
+    function salvarMov(e) {
+      e.preventDefault();
+      executarEnvioMovimentacao(e.target);
     }
 
     window.onload = async function() {
       const saved = sessionStorage.getItem("pz_sessao");
       if (saved) {
-        sessao = JSON.parse(saved);
-        document.getElementById("login-screen").classList.add("hidden");
-        document.getElementById("app").classList.remove("hidden");
-        document.getElementById("user-badge").innerText = `${sessao.nomeExibicao} (${sessao.perfil})`;
-        await carregarDados();
+        try {
+          sessao = JSON.parse(saved);
+          document.getElementById("login-screen").classList.add("hidden");
+          document.getElementById("app").classList.remove("hidden");
+          document.getElementById("user-badge").innerText = `${sessao.nomeExibicao} (${sessao.perfil})`;
+          await carregarDados();
+        } catch (err) {
+          sessionStorage.removeItem("pz_sessao");
+          sessao = null;
+          document.getElementById("app").classList.add("hidden");
+          document.getElementById("login-screen").classList.remove("hidden");
+        }
       }
     };
   </script>
