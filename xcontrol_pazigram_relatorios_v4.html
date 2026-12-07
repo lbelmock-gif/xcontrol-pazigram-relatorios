@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XControl Pazigram — Central de Relatórios e Controle Industrial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background-color: #ffffff; }
+      .print-break { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-base shadow">PZ</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight">XControl Pazigram <span class="text-blue-400 font-semibold">| Relatórios & Controle</span></h1>
+          <p class="text-[11px] text-slate-400">Beneficiamento de Rochas Ornamentais • Cachoeiro de Itapemirim - ES</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="exportarCSVAtivo()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">
+          Exportar CSV
+        </button>
+        <button onclick="window.print()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
+          Imprimir / PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- KPIs -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print-break">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Valor Imobilizado em Insumos</p>
+        <p id="kpi-estoque" class="text-2xl font-bold text-slate-900 mt-1">R$ 0,00</p>
+        <p class="text-xs text-slate-500 mt-1"><span id="kpi-itens">0</span> itens cadastrados em estoque</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Consumo em Saídas</p>
+        <p id="kpi-consumo" class="text-2xl font-bold text-blue-700 mt-1">R$ 0,00</p>
+        <p class="text-xs text-slate-500 mt-1">Área apontada: <strong id="kpi-area">0,00 m²</strong></p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Custo Médio por m²</p>
+        <p id="kpi-custo-m2" class="text-2xl font-bold text-slate-900 mt-1">R$ 0,00</p>
+        <p class="text-xs text-slate-500 mt-1">Consumo ÷ Área total em saídas</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Alertas de Reposição</p>
+        <p id="kpi-alertas" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        <p class="text-xs text-slate-500 mt-1">Itens no limite ou abaixo do mínimo</p>
+      </div>
+    </section>
+
+    <!-- Gráficos -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 print-break">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800">Valor Imobilizado por Categoria (R$)</h2>
+          <span class="text-[11px] text-slate-400">Almoxarifado</span>
+        </div>
+        <div class="h-60">
+          <canvas id="chartValorCategoria"></canvas>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800">Consumo Financeiro por Etapa (R$)</h2>
+          <span class="text-[11px] text-slate-400">Movimentações de Saída</span>
+        </div>
+        <div class="h-60">
+          <canvas id="chartConsumoEtapa"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Central de Relatórios -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="p-4 border-b border-slate-200 bg-slate-50/70 space-y-3 no-print">
+        <div class="flex flex-wrap gap-1.5 overflow-x-auto pb-1" id="relatorio-tabs">
+          <button data-rel="estoque" onclick="selecionarRelatorio('estoque')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">1. Posição de Estoque & Reposição</button>
+          <button data-rel="kardex" onclick="selecionarRelatorio('kardex')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">2. Kardex & Entradas/Saídas</button>
+          <button data-rel="custo_bloco" onclick="selecionarRelatorio('custo_bloco')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">3. Custo por Bloco / Material & m²</button>
+          <button data-rel="multifio" onclick="selecionarRelatorio('multifio')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">4. Produção & Paradas Multifio</button>
+          <button data-rel="resinagem" onclick="selecionarRelatorio('resinagem')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">5. Resinagem & Rastreio de Lotes</button>
+          <button data-rel="retoque" onclick="selecionarRelatorio('retoque')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">6. Controle de Retoque</button>
+          <button data-rel="polimento" onclick="selecionarRelatorio('polimento')" class="rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">7. Polimento, Velocidades & 20 Cabeças</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex-1 min-w-[220px]">
+            <input type="text" id="filtro-texto" onkeyup="renderizarRelatorioAtivo()" placeholder="Filtrar por código, insumo, bloco, material, lote ou operador..." class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <select id="filtro-secundario" onchange="renderizarRelatorioAtivo()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"></select>
+          </div>
+          <button onclick="limparBusca()" class="px-3 py-2 rounded-lg text-xs font-medium bg-slate-200/70 hover:bg-slate-200 text-slate-700">
+            Limpar Filtro
+          </button>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="relatorio-titulo" class="text-sm font-bold text-slate-900">Posição de Estoque & Reposição</h3>
+          <p id="relatorio-subtitulo" class="text-xs text-slate-500">Saldos atuais, custo médio, valor imobilizado e sinalização de compra.</p>
+        </div>
+        <span id="relatorio-contagem" class="text-xs font-semibold text-slate-500">0 registros</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead id="relatorio-thead" class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200"></thead>
+          <tbody id="relatorio-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Diagnóstico de Dados e Melhorias -->
+    <section class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs print-break">
+      <h2 class="text-sm font-bold text-slate-800 mb-3">Diagnóstico da Base & Melhorias Recomendadas</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <div class="p-3.5 rounded-lg bg-amber-50/60 border border-amber-200">
+          <p class="font-bold text-amber-950 mb-1">Atenção aos Campos em Branco / Convertidos</p>
+          <p class="text-slate-700 leading-relaxed">Nas exportações atuais de Resinagem e Polimento, alguns campos como Operador, Material ou Medidas vieram vazios ou convertidos como data pela planilha; padronizar entrada de texto/número evita perda de rastreio.</p>
+        </div>
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <p class="font-bold text-slate-900 mb-1">Bloqueio de Concorrência (LockService)</p>
+          <p class="text-slate-600 leading-relaxed">Usar trava de fila no Apps Script quando dois operadores lançarem saídas do mesmo insumo simultaneamente.</p>
+        </div>
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <p class="font-bold text-slate-900 mb-1">Padronização de Decimais</p>
+          <p class="text-slate-600 leading-relaxed">Normalizar ponto e vírgula em quantidades, áreas e valores antes de gravar no banco de dados.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="modalCabecas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <h3 id="modal-cab-titulo" class="text-sm font-bold text-slate-900">Configuração das 20 Cabeças</h3>
+        <button onclick="fecharModalCabecas()" class="text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+      </div>
+      <div id="modal-cab-conteudo" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-80 overflow-y-auto text-xs"></div>
+      <div class="flex justify-end mt-4 pt-3 border-t border-slate-100">
+        <button onclick="fecharModalCabecas()" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DADOS = {
+      insumos: [
+        { id: "INS-001", nome: "Resina Epóxi Bi-componente", categoria: "Resinas e Catalisadores", unidade: "kg", estoqueAtual: 134.5, estoqueMinimo: 50, custoMedio: 85.5 },
+        { id: "INS-002", nome: "Tela de Fibra de Vidro", categoria: "Telas e Fibras", unidade: "m²", estoqueAtual: 400.0, estoqueMinimo: 100, custoMedio: 12.0 },
+        { id: "INS-003", nome: "Abrasivo Diamantado Fickert Grão 60", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 24.0, estoqueMinimo: 8, custoMedio: 145.0 },
+        { id: "INS-004", nome: "Abrasivo Diamantado Fickert Grão 400", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 32.0, estoqueMinimo: 12, custoMedio: 115.0 },
+        { id: "INS-005", nome: "Fio Diamantado 7.3mm", categoria: "Serraria e Fio Diamantado", unidade: "m", estoqueAtual: 85.0, estoqueMinimo: 30, custoMedio: 230.0 },
+        { id: "INS-006", nome: "Impermeabilizante Hidro-Óleo Fugante", categoria: "Químicos e Impermeabilizantes", unidade: "L", estoqueAtual: 45.0, estoqueMinimo: 15, custoMedio: 160.0 },
+        { id: "INS-007", nome: "Catalisador / Endurecedor para Resina Epóxi", categoria: "Resinas e Catalisadores", unidade: "kg", estoqueAtual: 85.0, estoqueMinimo: 30, custoMedio: 58.0 },
+        { id: "INS-008", nome: "Abrasivo Magnesiano Grão 120 (Fickert)", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 180.0, estoqueMinimo: 60, custoMedio: 14.5 },
+        { id: "INS-009", nome: "Abrasivo Diamantado Resinoide Grão 1500", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 95.0, estoqueMinimo: 30, custoMedio: 49.0 },
+        { id: "INS-010", nome: "Prato / Escova de Polimento Leather (Anticato)", categoria: "Abrasivos e Polimento", unidade: "un", estoqueAtual: 24.0, estoqueMinimo: 8, custoMedio: 185.0 },
+        { id: "INS-011", nome: "Disco de Corte Diamantado 350mm", categoria: "Corte e Acabamento", unidade: "un", estoqueAtual: 12.0, estoqueMinimo: 4, custoMedio: 210.0 },
+        { id: "INS-012", nome: "Cantoneira e Fita de Arquear Cavalete (Kit)", categoria: "Embalagem e Expedição", unidade: "un", estoqueAtual: 150.0, estoqueMinimo: 50, custoMedio: 18.9 }
+      ],
+      movimentacoes: [
+        { data: "2025-05-10", tipo: "Entrada", insumoId: "INS-001", insumoNome: "Resina Epóxi Bi-componente", quantidade: 50, valorTotal: 4275.0, materialBloco: "NF 1042 - Distribuidora Polipedras", etapa: "Almoxarifado", areaM2: 0, responsavel: "Carlos Silva" },
+        { data: "2025-05-12", tipo: "Saída", insumoId: "INS-001", insumoNome: "Resina Epóxi Bi-componente", quantidade: 15, valorTotal: 1282.5, materialBloco: "Bloco QTZ-8840 Taj Mahal", etapa: "Resinagem", areaM2: 45.5, responsavel: "Marcos Souza" },
+        { data: "2026-12-07 08:58", tipo: "Saída", insumoId: "INS-001", insumoNome: "Resina Epóxi Bi-componente", quantidade: 15.5, valorTotal: 1325.25, materialBloco: "Infinity White", etapa: "Serraria / Fio Diamantado", areaM2: 14.5, responsavel: "Lorrann" }
+      ],
+      multifio: [
+        { data: "2026-11-25", tear: "1", serrada: "105", turno: "DIA", operador: "Yuri", encarregado: "Yuri", bloco: "7262", material: "Venata", ch02: 60, ch03: 0, jogoFio: "12", marcaFio: "Diamant", diamIni: "Não informado", diamFim: "Não informado", paradas: [{ codigo: "03", descricao: "Lubrificar", minutos: 15 }], obs: "Serrada executada conforme padrão" }
+      ],
+      resinagem: [
+        { data: "2026-12-11", turno: "DIA", encarregado: "Yuri", operador: "Não informado", processo: "101 - MANTA", bloco: "7207", material: "Não informado", esp: "3", qtChapas: 16, areaM2: 107.39, resinaPesoG: 1200, resinaLote: "138", catPesoG: 360, catLote: "196", telaTipo: "30.H", telaPesoG: 350, telaLote: "109" }
+      ],
+      retoque: [
+        { data: "2026-11-25", turno: "DIA", linha: "Linha de Resina", horaIni: "07:30", horaFim: "16:30", operador: "Yuri", bloco: "7262", material: "Venata", qtChapas: 28, status: "Chapas terminadas", insumo: "Resina Epóxi Bi-componente", lote: "138", qtd: "Não informado", un: "kg" }
+      ],
+      polimento: [
+        { data: "2026-12-11", turno: "DIA", encarregado: "Yuri", operador: "Não informado", horaIni: "07:00", horaFim: "17:00", paradas: "00:00", bloco: "3006455", material: "Crystal Vision", chapas: "1 a 29 (29)", areaM2: 197.21, processo: "2 - POLIMENTO RESINADO", esteira: "150", trave: "325", repasse: "Não", motivo: "-", cabecas: [] }
+      ]
+    };
+
+    let relatorioAtivo = "estoque";
+    let ultimaExportacao = { headers: [], rows: [] };
+
+    function fmtBRL(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function fmtNum(v, dec = 2) {
+      return Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function atualizarKPIsEGraficos() {
+      const totalEstoque = DADOS.insumos.reduce((acc, i) => acc + i.estoqueAtual * i.custoMedio, 0);
+      const alertas = DADOS.insumos.filter(i => i.estoqueAtual <= i.estoqueMinimo).length;
+      const saidas = DADOS.movimentacoes.filter(m => m.tipo === "Saída");
+      const consumoTotal = saidas.reduce((acc, m) => acc + m.valorTotal, 0);
+      const areaTotal = saidas.reduce((acc, m) => acc + m.areaM2, 0);
+      const custoM2 = areaTotal > 0 ? consumoTotal / areaTotal : 0;
+
+      document.getElementById("kpi-estoque").innerText = fmtBRL(totalEstoque);
+      document.getElementById("kpi-itens").innerText = DADOS.insumos.length;
+      document.getElementById("kpi-consumo").innerText = fmtBRL(consumoTotal);
+      document.getElementById("kpi-area").innerText = fmtNum(areaTotal, 2) + " m²";
+      document.getElementById("kpi-custo-m2").innerText = fmtBRL(custoM2);
+      document.getElementById("kpi-alertas").innerText = alertas;
+
+      const porCat = {};
+      DADOS.insumos.forEach(i => {
+        porCat[i.categoria] = (porCat[i.categoria] || 0) + (i.estoqueAtual * i.custoMedio);
+      });
+      new Chart(document.getElementById("chartValorCategoria"), {
+        type: "bar",
+        data: {
+          labels: Object.keys(porCat),
+          datasets: [{ label: "Valor (R$)", data: Object.values(porCat), backgroundColor: "#1e3a8a", borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      const porEtapa = {};
+      saidas.forEach(m => {
+        porEtapa[m.etapa] = (porEtapa[m.etapa] || 0) + m.valorTotal;
+      });
+      new Chart(document.getElementById("chartConsumoEtapa"), {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(porEtapa),
+          datasets: [{ data: Object.values(porEtapa), backgroundColor: ["#2563eb", "#0d9488", "#d97706", "#4f46e5"] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right" } } }
+      });
+    }
+
+    function configurarFiltroSecundario() {
+      const sel = document.getElementById("filtro-secundario");
+      if (relatorioAtivo === "estoque") {
+        const cats = [...new Set(DADOS.insumos.map(i => i.categoria))];
+        sel.innerHTML = `<option value="todas">Todas as Categorias</option><option value="REPOR">Somente Alerta (Repor)</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join("");
+      } else if (relatorioAtivo === "kardex") {
+        sel.innerHTML = `<option value="todos">Todos os Tipos</option><option value="Entrada">Entradas (NF)</option><option value="Saída">Saídas (Consumo)</option>`;
+      } else if (relatorioAtivo === "polimento") {
+        sel.innerHTML = `<option value="todos">Todos os Repasses</option><option value="Sim">Somente Repasse = Sim</option><option value="Não">Sem Repasse</option>`;
+      } else {
+        sel.innerHTML = `<option value="todos">Todos os Turnos</option><option value="DIA">Turno DIA</option><option value="NOITE">Turno NOITE</option>`;
+      }
+    }
+
+    function selecionarRelatorio(rel) {
+      relatorioAtivo = rel;
+      document.querySelectorAll(".rel-btn").forEach(btn => {
+        if (btn.getAttribute("data-rel") === rel) {
+          btn.className = "rel-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white";
+        } else {
+          btn.className = "rel-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100";
+        }
+      });
+      configurarFiltroSecundario();
+      renderizarRelatorioAtivo();
+    }
+
+    function limparBusca() {
+      document.getElementById("filtro-texto").value = "";
+      document.getElementById("filtro-secundario").selectedIndex = 0;
+      renderizarRelatorioAtivo();
+    }
+
+    function renderizarRelatorioAtivo() {
+      const q = document.getElementById("filtro-texto").value.toLowerCase().trim();
+      const sec = document.getElementById("filtro-secundario").value;
+      const thead = document.getElementById("relatorio-thead");
+      const tbody = document.getElementById("relatorio-tbody");
+      const titulo = document.getElementById("relatorio-titulo");
+      const sub = document.getElementById("relatorio-subtitulo");
+      const cont = document.getElementById("relatorio-contagem");
+
+      let headers = [], rows = [];
+
+      if (relatorioAtivo === "estoque") {
+        titulo.innerText = "Posição de Estoque & Reposição";
+        sub.innerText = "Saldos atuais, custo médio ponderado, valor imobilizado e alerta de compra.";
+        headers = ["Código", "Insumo", "Categoria", "Saldo Atual", "Mínimo", "Cobertura", "Custo Médio", "Valor Total", "Status"];
+
+        const lista = DADOS.insumos.filter(i => {
+          const critico = i.estoqueAtual <= i.estoqueMinimo;
+          if (sec === "REPOR" && !critico) return false;
+          if (sec !== "todas" && sec !== "REPOR" && i.categoria !== sec) return false;
+          if (q && !`${i.id} ${i.nome} ${i.categoria}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        tbody.innerHTML = lista.map(i => {
+          const val = i.estoqueAtual * i.custoMedio;
+          const cob = i.estoqueMinimo > 0 ? Math.round((i.estoqueAtual / i.estoqueMinimo) * 100) : 100;
+          const critico = i.estoqueAtual <= i.estoqueMinimo;
+          rows.push([i.id, i.nome, i.categoria, i.estoqueAtual, i.estoqueMinimo, cob + "%", i.custoMedio.toFixed(2), val.toFixed(2), critico ? "REPOR" : "OK"]);
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-mono text-slate-500">${i.id}</td>
+            <td class="px-4 py-2.5 font-semibold text-slate-800">${i.nome}</td>
+            <td class="px-4 py-2.5 text-slate-600">${i.categoria}</td>
+            <td class="px-4 py-2.5 text-right font-semibold">${fmtNum(i.estoqueAtual, 1)} ${i.unidade}</td>
+            <td class="px-4 py-2.5 text-right text-slate-500">${fmtNum(i.estoqueMinimo, 1)} ${i.unidade}</td>
+            <td class="px-4 py-2.5 text-right">${cob}%</td>
+            <td class="px-4 py-2.5 text-right">${fmtBRL(i.custoMedio)}</td>
+            <td class="px-4 py-2.5 text-right font-semibold">${fmtBRL(val)}</td>
+            <td class="px-4 py-2.5 text-center">${critico ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">Repor</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">OK</span>'}</td>
+          </tr>`;
+        }).join("");
+        cont.innerText = `${lista.length} insumos`;
+      } else if (relatorioAtivo === "kardex") {
+        titulo.innerText = "Kardex & Movimentações (Entradas / Saídas)";
+        sub.innerText = "Rastreabilidade financeira e física de entradas de NF e saídas para produção.";
+        headers = ["Data", "Tipo", "Insumo", "Quantidade", "Valor Total", "Bloco / NF", "Etapa", "Área (m²)", "Responsável"];
+
+        const lista = DADOS.movimentacoes.filter(m => {
+          if (sec !== "todos" && m.tipo !== sec) return false;
+          if (q && !`${m.insumoNome} ${m.materialBloco} ${m.etapa} ${m.responsavel}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        tbody.innerHTML = lista.map(m => {
+          rows.push([m.data, m.tipo, m.insumoNome, m.quantidade, m.valorTotal.toFixed(2), m.materialBloco, m.etapa, m.areaM2, m.responsavel]);
+          const badge = m.tipo === "Entrada"
+            ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">Entrada</span>'
+            : '<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 font-semibold">Saída</span>';
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 whitespace-nowrap text-slate-500">${m.data}</td>
+            <td class="px-4 py-2.5">${badge}</td>
+            <td class="px-4 py-2.5 font-medium text-slate-800">${m.insumoNome}</td>
+            <td class="px-4 py-2.5 text-right font-semibold">${fmtNum(m.quantidade, 2)}</td>
+            <td class="px-4 py-2.5 text-right font-semibold">${fmtBRL(m.valorTotal)}</td>
+            <td class="px-4 py-2.5 text-slate-600">${m.materialBloco}</td>
+            <td class="px-4 py-2.5 text-slate-600">${m.etapa}</td>
+            <td class="px-4 py-2.5 text-right">${m.areaM2 > 0 ? fmtNum(m.areaM2, 2) + " m²" : "-"}</td>
+            <td class="px-4 py-2.5 text-slate-600">${m.responsavel}</td>
+          </tr>`;
+        }).join("");
+        cont.innerText = `${lista.length} movimentações`;
+      } else if (relatorioAtivo === "custo_bloco") {
+        titulo.innerText = "Custo por Bloco / Material & m²";
+        sub.innerText = "Apuração de custo de insumos consumidos por bloco/material e metragem quadrada.";
+        headers = ["Bloco / Material", "Etapa", "Área (m²)", "Custo Total (R$)", "Custo / m² (R$)"];
+
+        const mapa = {};
+        DADOS.movimentacoes.filter(m => m.tipo === "Saída").forEach(m => {
+          const key = `${m.materialBloco}__${m.etapa}`;
+          if (!mapa[key]) mapa[key] = { bloco: m.materialBloco, etapa: m.etapa, area: 0, custo: 0 };
+          mapa[key].area += m.areaM2;
+          mapa[key].custo += m.valorTotal;
+        });
+
+        const lista = Object.values(mapa).filter(x => !q || `${x.bloco} ${x.etapa}`.toLowerCase().includes(q));
+        tbody.innerHTML = lista.map(x => {
+          const cm2 = x.area > 0 ? x.custo / x.area : 0;
+          rows.push([x.bloco, x.etapa, x.area.toFixed(2), x.custo.toFixed(2), cm2.toFixed(2)]);
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-semibold text-slate-800">${x.bloco}</td>
+            <td class="px-4 py-2.5 text-slate-600">${x.etapa}</td>
+            <td class="px-4 py-2.5 text-right">${x.area > 0 ? fmtNum(x.area, 2) + " m²" : "-"}</td>
+            <td class="px-4 py-2.5 text-right font-semibold">${fmtBRL(x.custo)}</td>
+            <td class="px-4 py-2.5 text-right font-bold text-blue-700">${x.area > 0 ? fmtBRL(cm2) : "-"}</td>
+          </tr>`;
+        }).join("");
+        cont.innerText = `${lista.length} blocos/etapas`;
+      } else if (relatorioAtivo === "multifio") {
+        titulo.innerText = "Produção & Paradas Multifio";
+        sub.innerText = "Controle de serrada por tear, chapas 2,0/3,0 cm, fio diamantado e códigos de parada.";
+        headers = ["Data / Turno", "Tear / Serrada", "Bloco / Material", "Chapas (2cm / 3cm)", "Fio / Diâmetro", "Paradas", "Operador"];
+
+        const lista = DADOS.multifio.filter(m => {
+          if (sec !== "todos" && m.turno !== sec) return false;
+          if (q && !`${m.tear} ${m.serrada} ${m.bloco} ${m.material} ${m.operador}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        tbody.innerHTML = lista.map(m => {
+          const pTxt = m.paradas.length ? m.paradas.map(p => `${p.codigo} (${p.descricao} - ${p.minutos}m)`).join(", ") : "Sem paradas";
+          rows.push([`${m.data} (${m.turno})`, `Tear ${m.tear} / Serr. ${m.serrada}`, `BL ${m.bloco} - ${m.material}`, `${m.ch02} / ${m.ch03}`, `${m.marcaFio} (${m.diamIni} -> ${m.diamFim})`, pTxt, m.operador]);
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 whitespace-nowrap">${m.data} <span class="text-slate-400">(${m.turno})</span></td>
+            <td class="px-4 py-2.5 font-semibold text-blue-700">Tear ${m.tear} / Serr. ${m.serrada}</td>
+            <td class="px-4 py-2.5"><strong>BL ${m.bloco}</strong> • ${m.material}</td>
+            <td class="px-4 py-2.5">2cm: <strong>${m.ch02}</strong> | 3cm: <strong>${m.ch03}</strong></td>
+            <td class="px-4 py-2.5">${m.marcaFio} • ${m.diamIni} → ${m.diamFim}</td>
+            <td class="px-4 py-2.5 text-amber-800">${pTxt}</td>
+            <td class="px-4 py-2.5">${m.operador}</td>
+          </tr>`;
+        }).join("");
+        cont.innerText = `${lista.length} serradas`;
+      } else if (relatorioAtivo === "resinagem") {
+        titulo.innerText = "Resinagem & Rastreio de Lotes";
+        sub.innerText = "Consumo de resina, catalisador e tela/manta por bloco, área e lote.";
+        headers = ["Data / Turno", "Processo", "Bloco / Material", "Chapas / Área", "Resina & Lote", "Catalisador & Lote", "Tela/Manta", "Consumo Resina (g/m²)"];
+
+        const lista = DADOS.resinagem.filter(r => {
+          if (sec !== "todos" && r.turno !== sec) return false;
+          if (q && !`${r.bloco} ${r.material} ${r.processo} ${r.resinaLote} ${r.catLote} ${r.telaLote}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        tbody.innerHTML = lista.map(r => {
+          const gM2 = r.areaM2 > 0 ? r.resinaPesoG / r.areaM2 : 0;
+          rows.push([`${r.data} (${r.turno})`, r.processo, `BL ${r.bloco} - ${r.material}`, `${r.qtChapas} ch / ${r.areaM2} m²`, `${r.resinaPesoG}g (Lote ${r.resinaLote})`, `${r.catPesoG}g (Lote ${r.catLote})`, `${r.telaTipo} ${r.telaPesoG}g (Lote ${r.telaLote})`, gM2.toFixed(1)]);
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 whitespace-nowrap">${r.data} <span class="text-slate-400">(${r.turno})</span></td>
+            <td class="px-4 py-2.5 font-semibold text-blue-700">${r.processo}</td>
+            <td class="px-4 py-2.5"><strong>BL ${r.bloco}</strong> • ${r.material}</td>
+            <td class="px-4 py-2.5">${r.qtChapas} ch • <strong>${fmtNum(r.areaM2, 2)} m²</strong></td>
+            <td class="px-4 py-2.5">${r.resinaPesoG}g <span class="text-slate-400">(Lote ${r.resinaLote})</span></td>
+            <td class="px-4 py-2.5">${r.catPesoG}g <span class="text-slate-400">(Lote ${r.catLote})</span></td>
+            <td class="px-4 py-2.5">${r.telaTipo} • ${r.telaPesoG}g <span class="text-slate-400">(Lote ${r.telaLote})</span></td>
+            <td class="px-4 py-2.5 text-right font-semibold">${fmtNum(gM2, 1)} g/m²</td>
+          </tr>`;
+        }).join("");
+        cont.innerText = `${lista.length} apontamentos`;
+      } else if (relatorioAtivo === "retoque") {
+        titulo.innerText = "Controle de Retoque (Linha de Resina)";
+        sub.innerText = "Acompanhamento de chapas começadas/terminadas, lotes e insumos de retoque.";
+        headers = ["Data / Turno", "Linha / Horário", "Bloco / Material", "Chapas", "Status", "Insumo / Lote / Qtd", "Operador"];
+
+        const lista = DADOS.retoque.filter(rt => {
+          if (sec !== "todos" && rt.turno !== sec) return false;
+          if (q && !`${rt.bloco} ${rt.material} ${rt.status} ${rt.insumo} ${rt.lote} ${rt.operador}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        tbody.innerHTML = lista.map(rt => {
+          rows.push([`${rt.data} (${rt.turno})`, `${rt.linha} (${rt.horaIni}-${rt.horaFim})`, `BL ${rt.bloco} - ${rt.material}`, rt.qtChapas, rt.status, `${rt.insumo} | Lote ${rt.lote} | ${rt.qtd} ${rt.un}`, rt.operador]);
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 whitespace-nowrap">${rt.data} <span class="text-slate-400">(${rt.turno})</span></td>
+            <td class="px-4 py-2.5">${rt.linha} (${rt.horaIni}–${rt.horaFim})</td>
+            <td class="px-4 py-2.5"><strong>BL ${rt.bloco}</strong> • ${rt.material}</td>
+            <td class="px-4 py-2.5 font-semibold">${rt.qtChapas}</td>
+            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">${rt.status}</span></td>
+            <td class="px-4 py-2.5">${rt.insumo} • Lote ${rt.lote} • <strong>${rt.qtd} ${rt.un}</strong></td>
+            <td class="px-4 py-2.5">${rt.operador}</td>
+          </tr>`;
+        }).join("");
+        cont.innerText = `${lista.length} registros`;
+      } else if (relatorioAtivo === "polimento") {
+        titulo.innerText = "Polimento, Velocidades & 20 Cabeças";
+        sub.innerText = "Desempenho da politriz, repasses, velocidades de esteira/trave e consulta das 20 cabeças.";
+        headers = ["Data / Turno", "Bloco / Material", "Processo", "Chapas / Área", "Esteira / Trave", "Repasse", "Cabeças"];
+
+        const lista = DADOS.polimento.filter(p => {
+          if (sec !== "todos" && p.repasse !== sec) return false;
+          if (q && !`${p.bloco} ${p.material} ${p.processo} ${p.operador} ${p.repasse}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        tbody.innerHTML = lista.map((p, idx) => {
+          rows.push([`${p.data} (${p.turno})`, `BL ${p.bloco} - ${p.material}`, p.processo, `${p.chapas} / ${p.areaM2} m²`, `${p.esteira} / ${p.trave}`, p.repasse, `${p.cabecas.length} preenchidas`]);
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 whitespace-nowrap">${p.data} <span class="text-slate-400">(${p.turno})</span></td>
+            <td class="px-4 py-2.5"><strong>BL ${p.bloco}</strong> • ${p.material}</td>
+            <td class="px-4 py-2.5 font-semibold text-indigo-700">${p.processo}</td>
+            <td class="px-4 py-2.5">${p.chapas} • <strong>${fmtNum(p.areaM2, 2)} m²</strong></td>
+            <td class="px-4 py-2.5">${p.esteira} / ${p.trave}</td>
+            <td class="px-4 py-2.5">${p.repasse === "Sim" ? '<span class="text-amber-700 font-bold">Sim</span>' : "Não"}</td>
+            <td class="px-4 py-2.5 text-center">
+              <button onclick="abrirModalCabecas(${idx})" class="px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold border border-indigo-200">
+                Ver Cabeças
+              </button>
+            </td>
+          </tr>`;
+        }).join("");
+        cont.innerText = `${lista.length} blocos`;
+      }
+
+      thead.innerHTML = `<tr>${headers.map(h => `<th class="px-4 py-2.5">${h}</th>`).join("")}</tr>`;
+      ultimaExportacao = { headers, rows };
+    }
+
+    function abrirModalCabecas(idx) {
+      const p = DADOS.polimento[idx];
+      if (!p) return;
+      document.getElementById("modal-cab-titulo").innerText = `BL ${p.bloco} (${p.material}) — Cabeças Cadastradas`;
+      if (!p.cabecas.length) {
+        document.getElementById("modal-cab-conteudo").innerHTML = `<p class="col-span-4 text-xs text-slate-500">Nenhuma cabeça registrada neste apontamento.</p>`;
+      } else {
+        document.getElementById("modal-cab-conteudo").innerHTML = p.cabecas.map(c =>
+          `<div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+            <div class="font-bold text-slate-700">Cabeça ${c.cabeca}</div>
+            <div class="text-slate-800 mt-0.5">Abrasivo: <strong>${c.grao}</strong></div>
+            <div class="text-slate-500">Lote: ${c.lote}</div>
+          </div>`
+        ).join("");
+      }
+      const m = document.getElementById("modalCabecas");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function fecharModalCabecas() {
+      const m = document.getElementById("modalCabecas");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function exportarCSVAtivo() {
+      const sep = ";";
+      const linhas = [
+        ultimaExportacao.headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(sep),
+        ...ultimaExportacao.rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(sep))
+      ];
+      const blob = new Blob(["﻿" + linhas.join("
+")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pazigram_relatorio_${relatorioAtivo}_v4.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.onload = function() {
+      atualizarKPIsEGraficos();
+      configurarFiltroSecundario();
+      renderizarRelatorioAtivo();
+    };
+  </script>
+</body>
+</html>
